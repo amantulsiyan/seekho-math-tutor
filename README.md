@@ -2,7 +2,7 @@
 
 A web prototype for Class 10 students. You upload a photo of a maths question and your handwritten attempt.
 MathMind finds **the first line where your working went wrong**, works out **which misconception caused it**,
-and walks you to the fix with hints that **never give away the final answer**.
+and walks you to the fix with hints that **never give away the final answer**, in **English, हिन्दी or Hinglish**.
 
 **Demo video (under 5 min):** _link to be added_
 
@@ -54,7 +54,8 @@ does more harm than no tutor at all. Code gives the same correct verdict every t
 ### How it works
 
 ```
-Photo ─► 1. Extractor     vision LLM copies each line EXACTLY (mistakes included) + its position on the photo
+Photo ─► 1. Extractor     vision LLM copies each line EXACTLY (mistakes included);
+            │             the line positions on the photo are found from the pixels
             │
             ▼
          2. Confirm       student checks/edits the transcribed lines (models misread, and can "fix" maths)
@@ -67,7 +68,8 @@ Photo ─► 1. Extractor     vision LLM copies each line EXACTLY (mistakes incl
             │
             ▼
          5. Tutor         hint ladder + adaptive state machine; every reply checked by SymPy
-            │             └─ Leak guard: no message may state the final answer
+            │             ├─ Leak guard: no message may state the final answer
+            │             └─ Translation to Hindi/Hinglish, maths protected, leak guard runs again
             ▼
          6. Web UI        red box on the photo · chat · "Tutor's thinking" panel
 ```
@@ -75,7 +77,13 @@ Photo ─► 1. Extractor     vision LLM copies each line EXACTLY (mistakes incl
 **1. Reading the photo, without "fixing" it.** Vision models like to correct maths while transcribing it. If a
 student wrote `3x + 2 = 18` and the model reads `3x + 6 = 18`, the mistake is gone. The prompt insists on an exact
 copy ("if a line is wrong, copy it wrong"), runs at temperature 0, and the student always confirms the lines before
-anything is checked. The model also returns each line's position, so the wrong line can be boxed on the photo.
+anything is checked.
+
+**Pointing at the line on the photo.** I first asked the model for each line's position, but its coordinates were
+measurably off (a different scale in x and y), so the box landed on the wrong line. Now the positions come from
+the image itself: pixels much darker than their surroundings are ink (this ignores shadows and the faint ruled
+lines of a notebook), each horizontal band of ink is a written line, and the student's N lines are the last N
+bands. It takes about 0.04 s. If the bands don't match the transcription, no box is drawn rather than a wrong one.
 
 **2. Finding the wrong line.** Comparing lines as text fails (students skip steps and write things differently).
 Instead, a step is valid when it keeps the **same set of solutions** as the line before. Comparing the sets also
@@ -129,7 +137,14 @@ The **"Tutor's thinking"** panel shows the current mode, the hint ladder and the
 ("2 wrong tries at the same hint, so I'm switching to step-by-step mode"), so you can see *why* it behaves the way
 it does.
 
-**6. The answer never leaks.** Every message passes a leak guard before it is shown. It finds anything that states
+**6. In the student's own language.** Seekho teaches in Indian languages, so the tutor speaks English, हिन्दी or
+Hinglish (Hindi in Roman letters, the way students text). Hints are written in English and translated by the LLM,
+but the translator never sees the maths: every equation and number is swapped for a placeholder (`⟦0⟧`) first.
+A translation is thrown away, and the English shown, if a placeholder is missing, repeated or invented (so no
+number can be changed or added) or if the result fails the leak guard, which runs again after translation.
+Students can also reply in Hinglish ("samajh nahi aaya" is recognised as confused).
+
+**7. The answer never leaks.** Every message passes a leak guard before it is shown. It finds anything that states
 the unknown's value (`x = 4`, `x is 4`, `x = 12/3`, Hindi or Kannada digits), works it out, and blocks the message
 if it is the final answer. It also blocks the corrected step before L5. A test runs the whole ladder for every
 misconception, on both the quick and the confused path, and checks that nothing leaks.
@@ -142,13 +157,19 @@ misconception, on both the quick and the confused path, and checks that nothing 
   more often. That is why the confirm step exists and is never skipped. The model reported confidence 1.0 on every
   line, so its self-reported confidence is not trusted on its own.
 - **Diagnosis** is only as good as the rule library: mistakes outside it get general hints, not a named misconception.
+- **Translation** is done by an LLM: wording can be a little stiff, and labels made in the browser (hint level
+  names, status messages) are still in English. Kannada and other languages would only need a new prompt.
+- **LLM errors never break the tutor:** it falls back to English and to keyword matching, and records the error
+  in the session trace. (That trace is how I found that the first text model I configured didn't exist.)
 - **Vision model:** `qwen/qwen3.8-27b` on Groq is a *preview* model. The model name is a setting in `.env`, and all
   LLM calls go through a small interface (`app/llm/base.py`), so another provider is one class away.
 - Results for the same photo are cached (by image hash, in `cache/`) so a demo is repeatable.
 - Sessions live in memory: restarting the server ends them. Each session is also written to `traces/<id>.jsonl`.
 
 ### Testing
-82 tests, no network needed (`pytest`):
+95 tests, no network needed (`pytest`):
+- line finding on the photo (ignores notebook ruling, refuses to guess on a mismatch),
+- translation safety: placeholders kept, a leaking or broken translation falls back to English,
 - parser and verifier edge cases (lost root, extra root, `±`, "Solve:" prefixes),
 - every misconception detected on the right line,
 - extractor retry, caching and validation with a fake model,
@@ -163,13 +184,15 @@ misconception, on both the quick and the confused path, and checks that nothing 
 ```
 app/
   main.py          FastAPI routes: /api/analyze, /api/start, /api/respond, /api/session/{id}
-  extractor.py     photo → exact transcription of each line + its position (vision LLM)
+  extractor.py     photo → exact transcription of each line (vision LLM)
+  lines.py         finds each written line on the photo from the pixels (for the red box)
   parser.py        text → SymPy without simplifying; fmt() prints maths the way students write it
   verifier.py      solution-set check of every step → first wrong line
   malrules.py      library of common wrong rules (each gives the wrong line + the correct step)
   diagnoser.py     which rule explains the wrong step
   hints.py         content of every hint level, computed in code
   leakguard.py     blocks any message that gives away the answer
+  i18n.py          Hindi / Hinglish translation with the maths protected
   tutor.py         adaptive state machine (fix → finish → transfer → done)
   llm/             provider interface + Groq implementation
 static/            index.html, app.js, style.css (no build step)
@@ -187,7 +210,7 @@ Built on open-source libraries:
 [Groq Python SDK](https://github.com/groq/groq-python) (LLM calls),
 [python-dotenv](https://github.com/theskumar/python-dotenv),
 [pytest](https://pytest.org) and [HTTPX](https://www.python-httpx.org) (tests).
-Models via Groq: `qwen/qwen3.8-27b` (vision) and `llama-3.3-70b-versatile` (text).
+Models via Groq: `qwen/qwen3.8-27b` (vision) and `openai/gpt-oss-120b` (text: translation and reading replies).
 The sample images were generated with the Windows "Ink Free" font.
 
 The "mal-rule" (buggy rule) approach to diagnosing student errors comes from research on intelligent tutoring
