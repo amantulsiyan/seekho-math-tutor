@@ -92,3 +92,6 @@ code.m { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size
 .ladder li { padding: 2px 0; } .ladder li.past { color: var(--ink); text-decoration: line-through; text-decoration-color: #c9ccd5; }
 .ladder li.now { color: var(--accent); font-weight: 700; }
 .reason { font-size: 14px; background: var(--amber-soft); border-radius: 8px; padding: 8px 10px; margin: 0; }
+
+.lang { margin: 0 0 0 auto; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); }
+.lang select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
