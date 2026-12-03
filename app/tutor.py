@@ -199,12 +199,20 @@ class Tutor:
     # ---------- replies ----------
 
     def _handle_line(self, text: str) -> list[dict]:
-        if self.expect == "number":
+        if self.expect == "number" and "=" not in text:
             return self._handle_number(text)
         try:
             line = parse_line(text)
         except ParseError as exc:
             return [_msg(f"I couldn't read that as maths ({exc}). Try something like `3x + 6 = 18`.")]
+        # a correct line for their own problem always counts, whatever we were waiting for
+        if self.expect in ("number", "practice") and self.state["phase"] in ("fix", "finish") \
+                and solution_set(line, self.var) == solution_set(self.anchor, self.var) \
+                and line.raw.replace(" ", "") != self.anchor.raw.replace(" ", ""):
+            self.expect, self.pending = "line", {}
+            return self._step_correct(line)
+        if self.expect == "number":
+            return self._handle_number(text)
         if self.expect == "practice":
             return self._handle_practice(line)
         if self.state["phase"] == "transfer":
