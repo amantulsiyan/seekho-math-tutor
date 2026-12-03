@@ -56,12 +56,11 @@ def test_not_an_image():
         prepare_image(b"hello")
 
 
-def test_build_flags_low_confidence_and_bad_boxes():
+def test_build_flags_low_confidence():
     ex = build_extraction(GOOD)
     assert ex.question.text == "3(x+2) = 18"
     assert [s.needs_confirm for s in ex.steps] == [False, True, False]
-    assert ex.steps[0].box == [100, 300, 700, 360]
-    assert ex.steps[2].box is None          # x1 < x0 / out of range: dropped
+    assert all(s.box is None for s in ex.steps)          # no image given: no boxes
 
 
 def test_unparseable_line_needs_confirm():
