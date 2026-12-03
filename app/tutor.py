@@ -24,6 +24,7 @@ import sympy as sp
 
 from . import hints
 from .diagnoser import Diagnosis, diagnose, diagnose_step
+from .i18n import LANGS, Translator
 from .leakguard import leaks
 from .parser import ParsedLine, ParseError, parse_line, parse_steps
 from .verifier import solution_set, verify
@@ -45,12 +46,14 @@ def _msg(text: str, level: str | None = None, highlight: int | None = None, kind
 
 
 class Tutor:
-    def __init__(self, question: str, steps: list[str], llm=None, seed: int = 7):
+    def __init__(self, question: str, steps: list[str], llm=None, seed: int = 7, lang: str = "en"):
         self.q = parse_line(question)
         self.step_lines = parse_steps(steps)
         self.var = self.q.var or next((s.var for s in self.step_lines if s.var), sp.Symbol("x"))
         self.truth = solution_set(self.q, self.var)
         self.llm = llm
+        self.lang = lang if lang in LANGS else "en"
+        self.translator = Translator(llm)
         self.rng = random.Random(seed)
         self.student_values = set()       # numbers the student already wrote: never a "leak"
         for s in self.step_lines:
@@ -107,8 +110,13 @@ class Tutor:
             out = self._handle_text(content)
         return self._log(kind, out, content)
 
+    def set_lang(self, lang: str):
+        if lang in LANGS:
+            self.lang = lang
+
     def snapshot(self) -> dict:
         s = dict(self.state)
+        s["lang"] = self.lang
         s["level_name"] = hints.LEVEL_NAMES.get(s["level"], "")
         s["expect"] = self.expect
         s["bad_line"] = self.bad_idx
@@ -309,8 +317,8 @@ class Tutor:
                     text)
                 if r.get("label") in ("understood", "partial", "confused"):
                     return r["label"]
-            except Exception:
-                pass
+            except Exception as exc:
+                self.trace.append({"t": time.time(), "event": "llm_error", "where": "classify", "error": str(exc)})
         if _CONFUSED_WORDS.search(text):
             return "confused"
         if _UNDERSTOOD_WORDS.search(text):
@@ -361,7 +369,31 @@ class Tutor:
         if phase == "done":
             self.expect = None
 
+    def _localise(self, messages: list[dict]) -> list[dict]:
+        """Translate the tutor's messages; keep English for any that fail the checks."""
+        if self.lang == "en":
+            return messages
+        translated = self.translator.translate([m["text"] for m in messages], self.lang)
+        if self.translator.last_error:
+            self.trace.append({"t": time.time(), "event": "llm_error", "where": "translate",
+                               "error": self.translator.last_error})
+            self.translator.last_error = None
+        for m, tr in zip(messages, translated):
+            m["text_en"] = m["text"]
+            if tr is None:
+                continue
+            reason = leaks(tr, self.truth, str(self.var), self.diag.fix if self.diag else None,
+                           allow_fix=(m.get("level") == "L5"), allowed_values=tuple(self.student_values))
+            if reason:
+                self.trace.append({"t": time.time(), "event": "leak_blocked_after_translation",
+                                   "reason": reason, "text": tr})
+                continue
+            m["text"] = tr
+        return messages
+
     def _log(self, event: str, messages: list[dict], content: str = "") -> list[dict]:
-        self.trace.append({"t": time.time(), "event": event, "input": content,
-                           "messages": [m["text"] for m in messages], "state": self.snapshot()})
+        messages = self._localise(messages)
+        self.trace.append({"t": time.time(), "event": event, "input": content, "lang": self.lang,
+                           "messages": [m.get("text_en", m["text"]) for m in messages],
+                           "shown": [m["text"] for m in messages], "state": self.snapshot()})
         return messages
