@@ -39,7 +39,19 @@ def test_index_served(client):
 def test_analyze(client):
     r = client.post("/api/analyze", files=[("photos", ("a.jpg", jpg(), "image/jpeg"))])
     assert r.status_code == 200
-    assert r.json()["steps"][0]["text"] == "3x + 2 = 18"
+    assert r.json()["problems"][0]["steps"][0]["text"] == "3x + 2 = 18"
+
+
+def test_start_page_walks_questions(client):
+    r = client.post("/api/start_page", json={"problems": [
+        {"question": "3(x+2) = 18", "steps": ["3x + 2 = 18", "x = 16/3"]},
+        {"question": "2x = 10", "steps": ["x = 5"]},
+    ]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"]["problem"] == 1 and body["state"]["problems_total"] == 2
+    assert body["state"]["bad_line"] == 0           # bracket mistake in the first question
+    assert body["question"] == "3(x+2) = 18"
 
 
 def test_analyze_rejects_non_image(client):

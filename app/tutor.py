@@ -47,9 +47,11 @@ def _msg(text: str, level: str | None = None, highlight: int | None = None, kind
 
 
 class Tutor:
-    def __init__(self, question: str, steps: list[str], llm=None, seed: int = 7, lang: str = "en"):
+    def __init__(self, question: str, steps: list[str], llm=None, seed: int = 7, lang: str = "en",
+                 transfer: bool = True):
         self.q = parse_line(question)
         self.step_lines = parse_steps(steps)
+        self.transfer = transfer        # one practice problem after solving; off when walking a page
         self.var = self.q.var or next((s.var for s in self.step_lines if s.var), sp.Symbol("x"))
         self.truth = solution_set(self.q, self.var)
         self.llm = llm
@@ -114,6 +116,10 @@ class Tutor:
     def set_lang(self, lang: str):
         if lang in LANGS:
             self.lang = lang
+
+    def working(self) -> tuple[str, list[str]]:
+        """The question and the student's lines for this problem, for the UI's working panel."""
+        return self.q.raw, [s.raw for s in self.step_lines]
 
     def snapshot(self) -> dict:
         s = dict(self.state)
@@ -266,7 +272,10 @@ class Tutor:
             self.state["reason"] = ("Fixed it with at most one hint: fast track." if fast else
                                     f"Fixed it after {self.state['hints_used']} hints.")
         if solved:
-            return self._start_transfer()
+            if self.transfer:
+                return self._start_transfer()
+            self._set_phase("done", self.state["reason"] or "Solved it.")
+            return [_msg(f"Correct! `{line.raw}` solves it. Well done.")]
         self._set_phase("finish", self.state["reason"] or "Step correct.")
         self.bad, self.bad_idx = None, None
         return [_msg(f"Yes! `{line.raw}` is correct. Now carry on from here and write your next line.")]

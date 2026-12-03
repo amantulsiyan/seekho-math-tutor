@@ -19,14 +19,14 @@ interface Props {
 }
 
 export function TutorStep({ t, question, lines, imageUrl, boxes, messages, state, waiting, onSend, onRestart }: Props) {
-  // keep pointing at the original mistake until it is fixed
-  const [firstBad] = useState(state.bad_line);
-  const bad = state.phase === "fix" ? state.bad_line ?? firstBad : null;
+  const bad = state.phase === "fix" ? state.bad_line : null;
   const done = state.phase === "done";
+  const total = state.problems_total ?? 1;
 
   return (
     <div className="tutor-layout">
       <Card title={t.yourWorking} className="work-card">
+        {total > 1 && <p className="progress">{`${t.question} ${state.problem} / ${total}`}</p>}
         {imageUrl
           ? <PhotoMarker src={imageUrl} box={bad !== null ? boxes[bad] ?? null : null} label={t.lookHere} />
           : <TypedWorking question={question} lines={lines} bad={bad} label={t.lookHere} />}

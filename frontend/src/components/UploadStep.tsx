@@ -14,6 +14,7 @@ interface Props {
 const SAMPLES = [
   { file: "synthetic_dist_error.jpg", key: "sampleBracket" },
   { file: "synthetic_sign_error.jpg", key: "sampleSign" },
+  { file: "two_questions.png", key: "sampleTwo" },
 ] as const;
 
 export function UploadStep({ t, status, onPhoto, onSample, onTyped }: Props) {
@@ -33,8 +34,9 @@ export function UploadStep({ t, status, onPhoto, onSample, onTyped }: Props) {
 
   return (
     <Card className="narrow">
+      <p className="eyebrow">{t.tagline}</p>
       <h1>{t.uploadTitle}</h1>
-      <p className="muted">{t.uploadBody}</p>
+      <p className="muted lead">{t.uploadBody}</p>
 
       <label className={`dropzone${over ? " over" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}

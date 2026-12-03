@@ -11,9 +11,13 @@ export interface ReadLine {
   needs_confirm: boolean;
 }
 
-export interface Extraction {
+export interface Problem {
   question: ReadLine;
   steps: ReadLine[];
+}
+
+export interface Extraction {
+  problems: Problem[];
   notes: string;
   warnings: string[];
   from_cache: boolean;
@@ -28,6 +32,8 @@ export interface TutorState {
   bad_line: number | null;
   engine?: "llm";
   hints_used: number;
+  problem?: number;         // 1-based index of the question being worked on, on a multi-question page
+  problems_total?: number;
 }
 
 export interface Message {
@@ -41,6 +47,8 @@ export interface Turn {
   session_id: string;
   messages: Message[];
   state: TutorState;
+  question: string;         // the question currently being worked on
+  lines: string[];          // and its working lines
 }
 
 export type Lang = "en" | "hi" | "hinglish";

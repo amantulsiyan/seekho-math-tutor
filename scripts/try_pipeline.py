@@ -23,24 +23,25 @@ def main():
     images = [Path(a).read_bytes() for a in args]
     ex = extract(images, GroqProvider(), use_cache="--no-cache" not in sys.argv)
 
-    print("QUESTION:", ex.question.text)
-    for i, s in enumerate(ex.steps):
-        flag = "  <- confirm" if s.needs_confirm else ""
-        print(f"  [{i}] {s.text:<28} conf={s.confidence:.2f} box={s.box}{flag}")
     if ex.notes:
         print("NOTES:", ex.notes)
     for w in ex.warnings:
         print("WARNING:", w)
 
-    try:
-        q, steps = parse_line(ex.question.text), parse_steps([s.text for s in ex.steps])
-    except ParseError as exc:
-        print("Cannot check yet, a line needs fixing:", exc)
-        return
-    v = verify(q, steps)
-    d = diagnose(q, steps, v)
-    print("\nFIRST WRONG LINE:", v.first_bad, "| final answer correct:", v.final_correct)
-    print("DIAGNOSIS:", json.dumps(d.to_dict(), indent=2))
+    for n, prob in enumerate(ex.problems, 1):
+        print(f"\n===== QUESTION {n}: {prob.question.text}")
+        for i, s in enumerate(prob.steps):
+            flag = "  <- confirm" if s.needs_confirm else ""
+            print(f"  [{i}] {s.text:<28} conf={s.confidence:.2f} box={s.box}{flag}")
+        try:
+            q, steps = parse_line(prob.question.text), parse_steps([s.text for s in prob.steps])
+        except ParseError as exc:
+            print("  Cannot check yet, a line needs fixing:", exc)
+            continue
+        v = verify(q, steps)
+        d = diagnose(q, steps, v)
+        print("  FIRST WRONG LINE:", v.first_bad, "| final answer correct:", v.final_correct)
+        print("  DIAGNOSIS:", json.dumps(d.to_dict(), indent=2))
 
 
 if __name__ == "__main__":

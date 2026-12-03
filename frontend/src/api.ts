@@ -32,6 +32,9 @@ export const api = {
   start(question: string, steps: string[], lang: Lang) {
     return call<Turn>("/api/start", json({ question, steps, lang }));
   },
+  startPage(problems: { question: string; steps: string[] }[], lang: Lang) {
+    return call<Turn>("/api/start_page", json({ problems, lang }));
+  },
   respond(sessionId: string, kind: ReplyKind, content: string, lang: Lang) {
     return call<Turn>("/api/respond", json({ session_id: sessionId, kind, content, lang }));
   },

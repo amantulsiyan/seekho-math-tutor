@@ -26,7 +26,8 @@ TRANSFORMS = standard_transformations + (implicit_multiplication_application, co
 # Characters students (and OCR) produce that SymPy does not understand.
 _REPLACEMENTS = {
     "×": "*", "·": "*", "÷": "/", "−": "-", "–": "-", "—": "-",
-    "²": "^2", "³": "^3", "√": "sqrt", "π": "pi", " ": " ",
+    "²": "^2", "³": "^3", "√": "sqrt", "π": "pi",
+    "≤": "<=", "≥": ">=", "≠": "!=", " ": " ",
 }
 
 
@@ -134,6 +135,25 @@ def _parse_solutions(lhs_txt: str, rhs_txt: str, raw: str) -> ParsedLine:
     if any(v.free_symbols for v in values):
         raise ParseError("answers should be numbers")
     return ParsedLine(raw, "solutions", lhs, values=[_num(v) for v in values])
+
+
+def is_readable_math(text: str) -> bool:
+    """Can this line be read as maths at all — an equation, an inequality, or an expression?
+
+    The deterministic engine only handles '=' equations, but a line need not be one to be
+    valid: `3x <= 12`, `x > 0`, a bare expression or a word-problem sentence are all fine and
+    go to the model. This just tells those apart from genuine garbage (`3x + =`), which we
+    still ask the student to fix rather than hand to the model.
+    """
+    s = normalise(text)
+    if not s:
+        return False
+    expr = re.sub(r"(?<![<>=!])=(?!=)", "==", s)   # a lone '=' -> '==' so SymPy reads a relation
+    try:
+        parse_expr(expr, transformations=TRANSFORMS, evaluate=False)
+        return True
+    except Exception:
+        return False
 
 
 def parse_steps(lines: list[str]) -> list[ParsedLine]:

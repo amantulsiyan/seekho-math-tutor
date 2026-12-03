@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { api } from "./api";
-import { ConfirmStep } from "./components/ConfirmStep";
+import { ConfirmStep, type ConfirmedProblem } from "./components/ConfirmStep";
 import { Header } from "./components/Header";
 import { TutorStep } from "./components/TutorStep";
 import { UploadStep } from "./components/UploadStep";
@@ -14,10 +14,11 @@ const idle: Status = { kind: null, text: "" };
 
 interface Session {
   id: string;
-  question: string;
+  question: string;        // the question currently being worked on (updates as a page advances)
   lines: string[];
   messages: Message[];
   state: TutorState;
+  multi: boolean;          // a multi-question page: show typed working per question, not the photo
 }
 
 export default function App() {
@@ -45,13 +46,15 @@ export default function App() {
     } catch (e) { fail(e); }
   }, [t.reading]);
 
-  const start = async (question: string, lines: string[], fromPhoto: boolean) => {
-    if (!question || !lines.length) return setStatus({ kind: "error", text: t.needInput });
+  const start = async (problems: ConfirmedProblem[], fromPhoto: boolean) => {
+    if (!problems.length) return setStatus({ kind: "error", text: t.needInput });
     if (!fromPhoto) setImageUrl(null);
+    const multi = problems.length > 1;
     setStatus({ kind: "busy", text: t.checking });
     try {
-      const r = await api.start(question, lines, lang);
-      setSession({ id: r.session_id, question, lines, messages: r.messages, state: r.state });
+      const r = multi ? await api.startPage(problems, lang)
+        : await api.start(problems[0].question, problems[0].steps, lang);
+      setSession({ id: r.session_id, question: r.question, lines: r.lines, messages: r.messages, state: r.state, multi });
       setStatus(idle);
       setStep("tutor");
     } catch (e) { fail(e); }
@@ -64,7 +67,7 @@ export default function App() {
     setWaiting(true);
     try {
       const r = await api.respond(session.id, kind, content, lang);
-      setSession((s) => s && { ...s, messages: [...s.messages, ...r.messages], state: r.state });
+      setSession((s) => s && { ...s, messages: [...s.messages, ...r.messages], state: r.state, question: r.question, lines: r.lines });
     } catch (e) {
       setSession((s) => s && { ...s, messages: [...s.messages, { role: "tutor", text: (e as Error).message }] });
     } finally {
@@ -79,9 +82,10 @@ export default function App() {
     setStep("upload");
   };
 
-  // boxes only line up with the photo when the student kept the same number of lines
-  const boxes: (Box | null)[] = extraction && session && extraction.steps.length === session.lines.length
-    ? extraction.steps.map((s) => s.box) : [];
+  // the photo + red ring only make sense for a single question whose line count is unchanged
+  const single = !!extraction && extraction.problems.length === 1;
+  const boxes: (Box | null)[] = single && session && extraction!.problems[0].steps.length === session.lines.length
+    ? extraction!.problems[0].steps.map((s) => s.box) : [];
 
   return (
     <>
@@ -90,14 +94,15 @@ export default function App() {
         {step === "upload" && (
           <UploadStep t={t} status={status} onPhoto={analyse}
             onSample={async (name) => { try { analyse(await api.sample(name)); } catch (e) { fail(e); } }}
-            onTyped={(q, l) => start(q, l, false)} />
+            onTyped={(q, l) => start([{ question: q, steps: l }], false)} />
         )}
         {step === "confirm" && extraction && (
           <ConfirmStep t={t} extraction={extraction} imageUrl={imageUrl} status={status}
-            onBack={reset} onConfirm={(q, l) => start(q, l, true)} />
+            onBack={reset} onConfirm={(problems) => start(problems, true)} />
         )}
         {step === "tutor" && session && (
-          <TutorStep t={t} question={session.question} lines={session.lines} imageUrl={imageUrl} boxes={boxes}
+          <TutorStep t={t} question={session.question} lines={session.lines}
+            imageUrl={session.multi ? null : imageUrl} boxes={boxes}
             messages={session.messages} state={session.state} waiting={waiting} onSend={send} onRestart={reset} />
         )}
       </main>

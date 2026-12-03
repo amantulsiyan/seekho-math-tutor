@@ -176,6 +176,10 @@ class LLMTutor:
         if lang in LANGS:
             self.lang = lang
 
+    def working(self) -> tuple[str, list[str]]:
+        """The question and the student's lines for this problem, for the UI's working panel."""
+        return self.question, list(self.lines)
+
     def snapshot(self) -> dict:
         s = dict(self.state)
         s.update(engine=self.engine, lang=self.lang, expect="line", bad_line=self.bad_idx,

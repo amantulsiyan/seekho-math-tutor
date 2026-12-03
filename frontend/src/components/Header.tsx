@@ -18,7 +18,6 @@ export function Header({ t, lang, onLang, dark, onToggleTheme }: Props) {
         <Logo />
         <span className="brand-name">MathMind</span>
       </div>
-      <p className="tagline">{t.tagline}</p>
       <div className="topbar-actions">
         <label className="lang-select">
           <Globe size={16} aria-hidden />

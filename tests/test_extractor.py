@@ -58,14 +58,24 @@ def test_not_an_image():
 
 def test_build_flags_low_confidence():
     ex = build_extraction(GOOD)
-    assert ex.question.text == "3(x+2) = 18"
-    assert [s.needs_confirm for s in ex.steps] == [False, True, False]
-    assert all(s.box is None for s in ex.steps)          # no image given: no boxes
+    p = ex.problems[0]
+    assert p.question.text == "3(x+2) = 18"
+    assert [s.needs_confirm for s in p.steps] == [False, True, False]
+    assert all(s.box is None for s in p.steps)           # no image given: no boxes
+
+
+def test_build_splits_multiple_questions():
+    ex = build_extraction({"problems": [
+        {"question": "5(x-2) = 3x+4", "steps": [{"text": "5x - 10 = 3x + 4", "confidence": 0.9}]},
+        {"question": "2x = 10", "steps": [{"text": "x = 5", "confidence": 0.9}]},
+    ]})
+    assert len(ex.problems) == 2
+    assert ex.problems[1].question.text == "2x = 10"
 
 
 def test_unparseable_line_needs_confirm():
     ex = build_extraction({"question": "2x = 4", "steps": [{"text": "2x + = ", "confidence": 0.99}]})
-    assert not ex.steps[0].parse_ok and ex.steps[0].needs_confirm
+    assert not ex.problems[0].steps[0].parse_ok and ex.problems[0].steps[0].needs_confirm
 
 
 def test_missing_parts_give_warnings():
@@ -76,9 +86,9 @@ def test_missing_parts_give_warnings():
 def test_extract_retries_then_caches():
     llm = FakeLLM([LLMError("bad json"), GOOD])
     ex = extract([png()], llm)
-    assert llm.calls == 2 and len(ex.steps) == 3 and not ex.from_cache
+    assert llm.calls == 2 and len(ex.problems[0].steps) == 3 and not ex.from_cache
     again = extract([png()], FakeLLM([]))     # no replies left: must come from cache
-    assert again.from_cache and again.steps[0].text == "3x + 2 = 18"
+    assert again.from_cache and again.problems[0].steps[0].text == "3x + 2 = 18"
 
 
 def test_extract_gives_up_cleanly():

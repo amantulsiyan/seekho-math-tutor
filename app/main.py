@@ -20,9 +20,10 @@ from pydantic import BaseModel, Field
 
 from .extractor import extract
 from .llm.base import LLMError
-from .parser import ParseError
-from .llm_tutor import LLMTutor, is_broken_maths
+from .parser import ParseError, is_readable_math
+from .llm_tutor import LLMTutor
 from .tutor import Tutor
+from .walkthrough import Walkthrough
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -51,6 +52,16 @@ class StartIn(BaseModel):
     lang: str = Field("en", pattern="^(en|hi|hinglish)$")
 
 
+class ProblemIn(BaseModel):
+    question: str = Field(..., max_length=1500)
+    steps: list[str] = Field(..., min_length=1, max_length=20)
+
+
+class PageIn(BaseModel):
+    problems: list[ProblemIn] = Field(..., min_length=1, max_length=10)
+    lang: str = Field("en", pattern="^(en|hi|hinglish)$")
+
+
 class RespondIn(BaseModel):
     session_id: str
     kind: str = Field(..., pattern="^(line|text|hint|confused)$")
@@ -65,9 +76,19 @@ def _save_trace(sid: str, tutor: Tutor):
             f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
 
 
-def _turn(sid: str, tutor: Tutor, messages: list[dict]) -> dict:
+def _new_session(tutor) -> str:
+    if len(SESSIONS) >= MAX_SESSIONS:
+        SESSIONS.pop(next(iter(SESSIONS)))
+    sid = uuid.uuid4().hex[:12]
+    SESSIONS[sid] = tutor
+    return sid
+
+
+def _turn(sid: str, tutor, messages: list[dict]) -> dict:
     _save_trace(sid, tutor)
-    return {"session_id": sid, "messages": messages, "state": tutor.snapshot()}
+    question, lines = tutor.working()
+    return {"session_id": sid, "messages": messages, "state": tutor.snapshot(),
+            "question": question, "lines": lines}
 
 
 @app.post("/api/analyze")
@@ -103,18 +124,48 @@ def start(body: StartIn):
         # pure equations: SymPy checks every step exactly
         tutor = Tutor(body.question, steps, llm=llm, lang=body.lang)
     except ParseError as exc:
-        broken = [s for s in steps if is_broken_maths(s)]
-        if broken:
-            raise HTTPException(422, f"I couldn't read the line '{broken[0]}': {exc}. Please fix it and try again.")
-        # words in the question or working: the model finds the mistake, SymPy cross-checks equations
+        # a line isn't a plain '=' equation. Genuine garbage (a misread line) is sent back to
+        # the student to fix; valid non-equation maths (inequalities, a multi-part question,
+        # words) goes to the model, which finds the mistake and SymPy cross-checks what it can.
+        garbage = next((s for s in steps if not is_readable_math(s)), None)
+        if garbage is not None:
+            raise HTTPException(422, f"I couldn't read the line '{garbage}': {exc}. Please fix it and try again.")
+        if llm is None:
+            raise HTTPException(422, f"{exc}. Type each line as an equation, or add an API key to check other kinds of maths.")
         try:
             tutor = LLMTutor(body.question, steps, llm=llm, lang=body.lang)
         except LLMError as e:
             raise HTTPException(503, str(e))
-    if len(SESSIONS) >= MAX_SESSIONS:
-        SESSIONS.pop(next(iter(SESSIONS)))
-    sid = uuid.uuid4().hex[:12]
-    SESSIONS[sid] = tutor
+    sid = _new_session(tutor)
+    return _turn(sid, tutor, tutor.start())
+
+
+@app.post("/api/start_page")
+def start_page(body: PageIn):
+    """A whole page of questions: the tutor walks through them one after another."""
+    problems = []
+    for p in body.problems:
+        steps = [s for s in (x.strip() for x in p.steps) if s]
+        if p.question.strip() and steps:
+            problems.append((p.question.strip(), steps))
+    if not problems:
+        raise HTTPException(400, "Please give at least one question and a line of working.")
+    llm = None
+    try:
+        llm = get_llm()
+    except LLMError:
+        pass
+    # a misread line (garbage) goes back to the student; valid non-equation maths goes to the model
+    garbage = next((s for _, steps in problems for s in steps if not is_readable_math(s)), None)
+    if garbage is not None:
+        raise HTTPException(422, f"I couldn't read the line '{garbage}'. Please fix it and try again.")
+    try:
+        tutor = Walkthrough(problems, llm=llm, lang=body.lang)
+    except ParseError as exc:
+        raise HTTPException(422, f"{exc}. Type each line as an equation, or add an API key to check other kinds of maths.")
+    except LLMError as e:
+        raise HTTPException(503, str(e))
+    sid = _new_session(tutor)
     return _turn(sid, tutor, tutor.start())
 
 
