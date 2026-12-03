@@ -47,12 +47,14 @@ def get_llm():
 class StartIn(BaseModel):
     question: str = Field(..., max_length=200)
     steps: list[str] = Field(..., min_length=1, max_length=20)
+    lang: str = Field("en", pattern="^(en|hi|hinglish)$")
 
 
 class RespondIn(BaseModel):
     session_id: str
     kind: str = Field(..., pattern="^(line|text|hint|confused)$")
     content: str = Field("", max_length=300)
+    lang: str | None = Field(None, pattern="^(en|hi|hinglish)$")
 
 
 def _save_trace(sid: str, tutor: Tutor):
@@ -97,7 +99,7 @@ def start(body: StartIn):
             llm = get_llm()
         except LLMError:
             pass                       # free-text classification falls back to keywords
-        tutor = Tutor(body.question, steps, llm=llm)
+        tutor = Tutor(body.question, steps, llm=llm, lang=body.lang)
     except ParseError as exc:
         raise HTTPException(422, f"I couldn't read one of the lines: {exc}. Please fix it and try again.")
     if len(SESSIONS) >= MAX_SESSIONS:
@@ -112,6 +114,8 @@ def respond(body: RespondIn):
     tutor = SESSIONS.get(body.session_id)
     if tutor is None:
         raise HTTPException(404, "This session has expired. Please start again.")
+    if body.lang:
+        tutor.set_lang(body.lang)
     return _turn(body.session_id, tutor, tutor.respond(body.kind, body.content))
 
 
