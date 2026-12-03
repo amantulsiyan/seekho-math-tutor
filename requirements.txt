@@ -1,0 +1,9 @@
+sympy
+fastapi
+uvicorn[standard]
+python-multipart
+groq
+python-dotenv
+pytest
+httpx
+pillow
