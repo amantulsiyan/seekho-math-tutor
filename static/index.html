@@ -9,32 +9,35 @@
 <body>
 <header>
   <div class="brand">MathMind <span>Class 10 maths</span></div>
-  <div class="tag">Finds the one line where your thinking broke, and helps you fix it yourself.</div>
+  <div class="tag" data-t="tag">Finds the one line where your thinking broke, and helps you fix it yourself.</div>
+  <label class="lang">🌐 <select id="lang" aria-label="Language">
+    <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
+  </select></label>
 </header>
 
 <main>
   <!-- STEP 1: upload -->
   <section id="step-upload" class="card narrow">
-    <h1>Show me your working</h1>
-    <p class="muted">Take a photo of the question and your attempt. One photo is enough.</p>
+    <h1 data-t="h_upload">Show me your working</h1>
+    <p class="muted" data-t="p_upload">Take a photo of the question and your attempt. One photo is enough.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="image/*" capture="environment" hidden>
       <div class="drop-icon">📷</div>
-      <div><b>Take or upload a photo</b></div>
+      <div><b data-t="take_photo">Take or upload a photo</b></div>
       <div class="muted small">JPG or PNG, up to 12 MB</div>
     </label>
     <div class="row samples">
-      <span class="muted small">No photo handy? Try a sample:</span>
+      <span class="muted small" data-t="sample">No photo handy? Try a sample:</span>
       <button class="ghost" data-sample="synthetic_dist_error.jpg">Bracket mistake</button>
       <button class="ghost" data-sample="synthetic_sign_error.jpg">Sign mistake</button>
     </div>
     <details class="typed">
-      <summary>Or type it instead</summary>
+      <summary data-t="type_instead">Or type it instead</summary>
       <label>Question <input id="typed-q" placeholder="3(x+2) = 18"></label>
       <label>Your working, one line per row
         <textarea id="typed-steps" rows="4" placeholder="3x + 2 = 18&#10;3x = 16&#10;x = 16/3"></textarea>
       </label>
-      <button id="typed-go">Check my work</button>
+      <button id="typed-go" data-t="check">Check my work</button>
     </details>
     <div id="upload-status" class="status"></div>
   </section>
@@ -43,11 +46,11 @@
   <section id="step-confirm" class="hidden">
     <div class="grid2">
       <div class="card">
-        <h2>Your photo</h2>
+        <h2 data-t="your_photo">Your photo</h2>
         <div class="photo" id="photo-confirm"></div>
       </div>
       <div class="card">
-        <h2>Is this what you wrote?</h2>
+        <h2 data-t="is_this">Is this what you wrote?</h2>
         <p class="muted small">I copy your working exactly, mistakes included. Fix anything I read wrongly,
           but don't correct your maths: that's what we'll work on together.</p>
         <label>Question <input id="confirm-q"></label>
@@ -55,8 +58,8 @@
         <button class="ghost small" id="add-line">+ add a line</button>
         <div id="confirm-warn" class="status warn"></div>
         <div class="row end">
-          <button class="ghost" id="back">Start over</button>
-          <button id="confirm-go">Yes, check my work</button>
+          <button class="ghost" id="back" data-t="start_over">Start over</button>
+          <button id="confirm-go" data-t="yes_check">Yes, check my work</button>
         </div>
       </div>
     </div>
@@ -66,7 +69,7 @@
   <section id="step-tutor" class="hidden">
     <div class="grid3">
       <div class="card">
-        <h2>Your working</h2>
+        <h2 data-t="your_working">Your working</h2>
         <div class="photo" id="photo-tutor"></div>
         <ol id="work-lines" class="work"></ol>
       </div>
@@ -81,18 +84,18 @@
           </div>
           <div class="row">
             <input id="reply" placeholder="Type your corrected line, e.g. 3x + 6 = 18" autocomplete="off">
-            <button id="send">Send</button>
+            <button id="send" data-t="send">Send</button>
           </div>
           <div class="row">
-            <button class="ghost" id="hint">💡 Hint</button>
-            <button class="ghost" id="confused">😕 I'm confused</button>
-            <button class="ghost right" id="restart">New problem</button>
+            <button class="ghost" id="hint" data-t="hint">💡 Hint</button>
+            <button class="ghost" id="confused" data-t="confused">😕 I'm confused</button>
+            <button class="ghost right" id="restart" data-t="new_problem">New problem</button>
           </div>
         </div>
       </div>
 
       <div class="card state">
-        <h2>Tutor's thinking</h2>
+        <h2 data-t="thinking">Tutor's thinking</h2>
         <dl>
           <dt>Mistake found</dt><dd id="s-mis">-</dd>
           <dt>Stage</dt><dd id="s-phase">-</dd>
@@ -100,9 +103,9 @@
           <dt>Hints used</dt><dd id="s-hints">0</dd>
           <dt>Wrong tries</dt><dd id="s-wrong">0</dd>
         </dl>
-        <h3>Hint ladder</h3>
+        <h3 data-t="ladder">Hint ladder</h3>
         <ol id="s-ladder" class="ladder"></ol>
-        <h3>Why I did that</h3>
+        <h3 data-t="why">Why I did that</h3>
         <p id="s-reason" class="reason">-</p>
       </div>
     </div>
