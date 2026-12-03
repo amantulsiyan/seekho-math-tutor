@@ -18,7 +18,7 @@ class GroqProvider:
             raise LLMError("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.")
         self.client = Groq(api_key=key)
         self.vision_model = vision_model or os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
-        self.text_model = text_model or os.getenv("GROQ_TEXT_MODEL", "llama-3.3-70b-versatile")
+        self.text_model = text_model or os.getenv("GROQ_TEXT_MODEL", "openai/gpt-oss-120b")
 
     def _call(self, model: str, messages: list, temperature: float) -> dict:
         try:
