@@ -1,6 +1,42 @@
 // MathMind front end: upload -> confirm lines -> tutor chat. No framework, no build step.
 const $ = (id) => document.getElementById(id);
-const S = { imageUrl: null, boxes: [], lines: [], sessionId: null, state: null };
+const S = { imageUrl: null, boxes: [], lines: [], sessionId: null, state: null,
+  lang: localStorage.getItem("lang") || "en" };
+
+// Fixed UI labels. Tutor messages are translated on the server (maths protected).
+const T = {
+  hi: {
+    tag: "आपकी सोच कहाँ गड़बड़ हुई, वो एक लाइन ढूँढता है, और आपको खुद ठीक करने में मदद करता है।",
+    h_upload: "अपना हल दिखाइए", p_upload: "सवाल और अपने हल की एक फ़ोटो लीजिए। एक फ़ोटो काफ़ी है।",
+    take_photo: "फ़ोटो लें या अपलोड करें", sample: "फ़ोटो नहीं है? एक नमूना आज़माएँ:",
+    type_instead: "या टाइप करें", check: "मेरा हल जाँचें", your_photo: "आपकी फ़ोटो",
+    is_this: "क्या आपने यही लिखा था?", start_over: "फिर से शुरू करें", yes_check: "हाँ, मेरा हल जाँचें",
+    your_working: "आपका हल", send: "भेजें", hint: "💡 संकेत", confused: "😕 समझ नहीं आया",
+    new_problem: "नया सवाल", thinking: "ट्यूटर क्या सोच रहा है", ladder: "संकेत की सीढ़ी", why: "मैंने ऐसा क्यों किया",
+  },
+  hinglish: {
+    tag: "Aapki soch kahan galat hui, woh ek line dhoondhta hai, aur aapko khud theek karne mein help karta hai.",
+    h_upload: "Apna solution dikhao", p_upload: "Question aur apne attempt ki ek photo lo. Ek photo kaafi hai.",
+    take_photo: "Photo lo ya upload karo", sample: "Photo nahi hai? Ek sample try karo:",
+    type_instead: "Ya type karo", check: "Mera kaam check karo", your_photo: "Aapki photo",
+    is_this: "Kya aapne yahi likha tha?", start_over: "Phir se shuru karo", yes_check: "Haan, check karo",
+    your_working: "Aapka kaam", send: "Bhejo", hint: "💡 Hint do", confused: "😕 Samajh nahi aaya",
+    new_problem: "Naya question", thinking: "Tutor kya soch raha hai", ladder: "Hint ladder", why: "Maine aisa kyun kiya",
+  },
+};
+const EN = {};
+document.querySelectorAll("[data-t]").forEach((el) => (EN[el.dataset.t] = el.textContent));
+function applyLang() {
+  document.documentElement.lang = S.lang === "hi" ? "hi" : "en";
+  document.querySelectorAll("[data-t]").forEach((el) => {
+    el.textContent = (T[S.lang] || {})[el.dataset.t] || EN[el.dataset.t];
+  });
+}
+$("lang").value = S.lang;
+$("lang").addEventListener("change", (e) => {
+  S.lang = e.target.value; localStorage.setItem("lang", S.lang); applyLang();
+});
+applyLang();
 
 const LEVEL_NAMES = {
   L0: "Point at the line", L1: "Show the contradiction", L2: "Ask about the idea",
@@ -113,7 +149,7 @@ async function startTutor(question, lines, statusEl) {
   status(statusEl, "Checking every step…", "busy");
   try {
     const r = await api("/api/start", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, steps: lines }) });
+      body: JSON.stringify({ question, steps: lines, lang: S.lang }) });
     status(statusEl, "");
     S.sessionId = r.session_id; S.lines = lines; S.question = question;
     S.origBad = r.state.bad_line; S.accepted = []; S.lastAnchor = r.state.anchor;
@@ -199,7 +235,7 @@ async function send(kind, content = "") {
   else addMsg({ role: "student", text: kind === "hint" ? "💡 Hint please" : "😕 I'm confused" });
   try {
     const r = await api("/api/respond", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: S.sessionId, kind, content }) });
+      body: JSON.stringify({ session_id: S.sessionId, kind, content, lang: S.lang }) });
     handleTurn(r);
   } catch (e) { addMsg({ role: "tutor", text: e.message }); }
 }
