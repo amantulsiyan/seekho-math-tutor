@@ -16,6 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from .llm.base import LLMError, LLMProvider
+from .lines import assign_boxes
 from .parser import ParseError, parse_line
 
 MAX_SIDE = 1600          # px; enough for handwriting, keeps requests small
@@ -33,8 +34,7 @@ Return JSON only:
 {
   "question": "the equation to solve, e.g. 3(x+2) = 18",
   "steps": [
-    {"text": "one line of the student's working", "confidence": 0.0-1.0,
-     "box": [x0, y0, x1, y1]}
+    {"text": "one line of the student's working", "confidence": 0.0-1.0}
   ],
   "notes": "anything unclear, else empty"
 }
@@ -44,8 +44,6 @@ Rules:
 - Write maths in plain text: use ^ for powers, * only if written, sqrt(), ± where written, \
 "or" between answers.
 - confidence = how sure you are you read that line correctly.
-- box = the line's position in the image, as integers from 0 to 1000 (fractions of width \
-and height). If unsure, use null.
 - If no question is visible, set "question" to "".
 """
 
@@ -54,7 +52,7 @@ and height). If unsure, use null.
 class Line:
     text: str
     confidence: float
-    box: list[int] | None = None
+    box: list[int] | None = None       # [x0, y0, x1, y1] in 0..1000, found from the pixels
     parse_ok: bool = True
     parse_error: str | None = None
     needs_confirm: bool = False
@@ -107,15 +105,7 @@ def _check_line(text: str, confidence) -> Line:
     return line
 
 
-def _clean_box(box):
-    if isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box):
-        b = [int(max(0, min(1000, v))) for v in box]
-        if b[2] > b[0] and b[3] > b[1]:
-            return b
-    return None
-
-
-def build_extraction(raw: dict, image_hash: str = "") -> Extraction:
+def build_extraction(raw: dict, image_hash: str = "", image: bytes | None = None) -> Extraction:
     """Validate the model's JSON. Anything missing becomes something the student can fill in."""
     if not isinstance(raw, dict):
         raise LLMError("unexpected reply from the vision model")
@@ -125,10 +115,13 @@ def build_extraction(raw: dict, image_hash: str = "") -> Extraction:
         if not isinstance(s, dict) or not str(s.get("text", "")).strip():
             continue
         line = _check_line(s.get("text"), s.get("confidence", 0.5))
-        line.box = _clean_box(s.get("box"))
         steps.append(line)
 
     ex = Extraction(q, steps, str(raw.get("notes") or ""), image_hash)
+    if image is not None:
+        boxes = assign_boxes(image, len(steps))
+        for line, box in zip(steps, boxes or []):
+            line.box = box
     if not q.text:
         ex.warnings.append("No question found. Please type the question.")
     if not steps:
@@ -144,7 +137,7 @@ def extract(images: list[bytes], llm: LLMProvider, use_cache: bool = True) -> Ex
     cache_file = CACHE_DIR / f"{key}.json"
 
     if use_cache and cache_file.exists():
-        ex = build_extraction(json.loads(cache_file.read_text(encoding="utf-8")), key)
+        ex = build_extraction(json.loads(cache_file.read_text(encoding="utf-8")), key, prepared[0])
         ex.from_cache = True
         return ex
 
@@ -163,4 +156,4 @@ def extract(images: list[bytes], llm: LLMProvider, use_cache: bool = True) -> Ex
     if use_cache:
         CACHE_DIR.mkdir(exist_ok=True)
         cache_file.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
-    return build_extraction(raw, key)
+    return build_extraction(raw, key, prepared[0])
