@@ -14,13 +14,14 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .extractor import extract
 from .llm.base import LLMError
 from .parser import ParseError
+from .llm_tutor import LLMTutor, is_broken_maths
 from .tutor import Tutor
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,22 +31,22 @@ TRACE_DIR = ROOT / "traces"
 MAX_UPLOAD = 12 * 1024 * 1024      # 12 MB per photo
 MAX_SESSIONS = 500
 
-app = FastAPI(title="MathMind: Class 10 maths mistake finder")
-SESSIONS: dict[str, Tutor] = {}
+app = FastAPI(title="MathMind: maths mistake finder")
+SESSIONS: dict[str, "Tutor | LLMTutor"] = {}
 _llm = None
 
 
 def get_llm():
-    """Create the Groq client on first use, so the app still runs (typed mode) without a key."""
+    """Create the LLM client on first use, so the app still runs (typed mode) without a key."""
     global _llm
     if _llm is None:
-        from .llm.groq_provider import GroqProvider
-        _llm = GroqProvider()
+        from .llm import make_provider
+        _llm = make_provider()
     return _llm
 
 
 class StartIn(BaseModel):
-    question: str = Field(..., max_length=200)
+    question: str = Field(..., max_length=1500)
     steps: list[str] = Field(..., min_length=1, max_length=20)
     lang: str = Field("en", pattern="^(en|hi|hinglish)$")
 
@@ -53,7 +54,7 @@ class StartIn(BaseModel):
 class RespondIn(BaseModel):
     session_id: str
     kind: str = Field(..., pattern="^(line|text|hint|confused)$")
-    content: str = Field("", max_length=300)
+    content: str = Field("", max_length=600)
     lang: str | None = Field(None, pattern="^(en|hi|hinglish)$")
 
 
@@ -93,15 +94,23 @@ def start(body: StartIn):
     steps = [s for s in (x.strip() for x in body.steps) if s]
     if not body.question.strip() or not steps:
         raise HTTPException(400, "Please give the question and at least one line of working.")
+    llm = None
     try:
-        llm = None
-        try:
-            llm = get_llm()
-        except LLMError:
-            pass                       # free-text classification falls back to keywords
+        llm = get_llm()
+    except LLMError:
+        pass                           # equations still work; free text falls back to keywords
+    try:
+        # pure equations: SymPy checks every step exactly
         tutor = Tutor(body.question, steps, llm=llm, lang=body.lang)
     except ParseError as exc:
-        raise HTTPException(422, f"I couldn't read one of the lines: {exc}. Please fix it and try again.")
+        broken = [s for s in steps if is_broken_maths(s)]
+        if broken:
+            raise HTTPException(422, f"I couldn't read the line '{broken[0]}': {exc}. Please fix it and try again.")
+        # words in the question or working: the model finds the mistake, SymPy cross-checks equations
+        try:
+            tutor = LLMTutor(body.question, steps, llm=llm, lang=body.lang)
+        except LLMError as e:
+            raise HTTPException(503, str(e))
     if len(SESSIONS) >= MAX_SESSIONS:
         SESSIONS.pop(next(iter(SESSIONS)))
     sid = uuid.uuid4().hex[:12]
@@ -127,11 +136,25 @@ def session(sid: str):
     return {"state": tutor.snapshot(), "trace": tutor.trace}
 
 
-STATIC = ROOT / "static"
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+DIST = ROOT / "frontend" / "dist"          # built React app (cd frontend && npm run build)
 app.mount("/samples", StaticFiles(directory=ROOT / "samples"), name="samples")
+if (DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+_NOT_BUILT = """<!DOCTYPE html><html><head><title>MathMind</title></head><body style="font-family:system-ui;padding:2rem">
+<h1>MathMind</h1><p>The front end is not built yet. Run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>,
+then reload. (For development, run <code>npm run dev</code> and open port 5173.)</p></body></html>"""
+
+
+@app.get("/favicon.svg")
+def favicon():
+    f = DIST / "favicon.svg"
+    if not f.exists():
+        raise HTTPException(404)
+    return FileResponse(f)
 
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    page = DIST / "index.html"
+    return FileResponse(page) if page.exists() else HTMLResponse(_NOT_BUILT)

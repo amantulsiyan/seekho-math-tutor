@@ -25,7 +25,7 @@ import sympy as sp
 from . import hints
 from .diagnoser import Diagnosis, diagnose, diagnose_step
 from .i18n import LANGS, Translator
-from .leakguard import leaks
+from .leakguard import leaks, leaks_fix_part
 from .parser import ParsedLine, ParseError, parse_line, parse_steps
 from .verifier import solution_set, verify
 
@@ -34,8 +34,9 @@ SCAFFOLD = ["MICRO", "L3", "PRACTICE", "L4", "L5"]
 MAX_TRIES_PER_LEVEL = 2
 
 _CONFUSED_WORDS = re.compile(
-    r"\b(confus\w*|don'?t (get|understand|know)|no idea|lost|help|samajh\s*nahi|nahi\s*samjha|kya|why|kaise|how)\b|\?",
+    r"\b(confus\w*|don'?t (get|understand|know)|no idea|lost|help|samajh\s*nahi|nahi\s*samjha)\b",
     re.IGNORECASE)
+_QUESTION_WORDS = re.compile(r"\b(why|how|what|which|when|where|kya|kyun|kyon|kaise|kab|kahan)\b|\?", re.IGNORECASE)
 _UNDERSTOOD_WORDS = re.compile(r"\b(got it|i see|oh|ok(ay)?|understood|samajh gaya|samajh gayi|haan|yes)\b",
                                re.IGNORECASE)
 
@@ -306,24 +307,64 @@ class Tutor:
             return self._go_scaffold("Student's message sounded confused, so I'm switching to step-by-step mode.")
         if label == "understood":
             return [_msg("Great, show me: write the corrected line.")]
-        return self._next_hint()
+        if label == "question":
+            self.state["reason"] = "Student asked a question, so I answered it without moving up the hint ladder."
+            return [_msg(self._answer_question(text))]
+        # anything else: talk back, don't silently burn a hint
+        target = f"`{self.anchor.raw}`" if self.anchor is not None else "your last correct line"
+        return [_msg(f"Okay. When you're ready, write your next line after {target}, "
+                     "or tap Hint if you'd like a nudge.")]
 
     def _classify(self, text: str) -> str:
         if self.llm is not None:
             try:
                 r = self.llm.text_json(
-                    "You label a Class 10 student's message to a maths tutor. Reply JSON "
-                    '{"label": "understood" | "partial" | "confused"}. Messages may be in Hindi or Hinglish.',
+                    "You label a school student's message to a maths tutor. Reply JSON "
+                    '{"label": "understood" | "partial" | "confused" | "question"}. '
+                    '"question" = the student asks something specific (why/how/what...). '
+                    '"confused" = they say they are lost without a specific question. '
+                    "Messages may be in Hindi or Hinglish.",
                     text)
-                if r.get("label") in ("understood", "partial", "confused"):
+                if r.get("label") in ("understood", "partial", "confused", "question"):
                     return r["label"]
             except Exception as exc:
                 self.trace.append({"t": time.time(), "event": "llm_error", "where": "classify", "error": str(exc)})
         if _CONFUSED_WORDS.search(text):
             return "confused"
+        if _QUESTION_WORDS.search(text):
+            return "question"
         if _UNDERSTOOD_WORDS.search(text):
             return "understood"
         return "partial"
+
+    def _answer_question(self, text: str) -> str:
+        """Answer the student's own question about the current step, never giving away the answer."""
+        prev, cur, d = self.anchor, self.bad, self.diag
+        if self.llm is not None:
+            ctx = (f"Problem: {self.q.raw}\nLast correct line: {prev.raw if prev else '-'}\n"
+                   f"Student's wrong line: {cur.raw if cur else '-'}\n"
+                   f"Likely mistake: {d.title if d and d.title else 'unknown'}\n"
+                   f"Phase: {self.state['phase']}\nStudent asks: {text}")
+            try:
+                r = self.llm.text_json(
+                    "You are a kind school maths tutor. Answer the student's question in 1-3 short sentences. "
+                    "Explain the idea; NEVER state the final answer, the value of the variable, or the corrected "
+                    "line. Put maths in backticks. End by inviting them to try their line again. "
+                    'Reply JSON {"reply": "..."}.', ctx)
+                reply = str(r.get("reply", "")).strip()
+                if reply:
+                    known = (self.q.raw, *(s.raw for s in self.step_lines))
+                    reason = leaks_fix_part(reply, d.fix if d else None, known)
+                    if reason:
+                        self.trace.append({"t": time.time(), "event": "leak_blocked", "reason": reason, "text": reply})
+                    else:
+                        return self._guard(reply)
+            except Exception as exc:
+                self.trace.append({"t": time.time(), "event": "llm_error", "where": "answer", "error": str(exc)})
+        # no LLM: answer with the concept for this mistake, without moving the ladder
+        if d is not None and prev is not None and cur is not None:
+            return self._guard("Good question. " + hints.concept_question(d, prev, cur, self.var))
+        return "Good question. Look at what changed between your last two lines, and check it still balances."
 
     # ---------- transfer check ----------
 
@@ -333,7 +374,7 @@ class Tutor:
         self.pending = {"problem": p, "tries": 0}
         self._set_phase("transfer", self.state["reason"] + " Checking with a new problem that has the same trap.")
         self.expect = "line"
-        return [_msg("Correct, you solved it yourself! 🎉"),
+        return [_msg("Correct, you solved it yourself!"),
                 _msg(f"One more to make sure the idea sticks. Solve `{p.raw}` and type your final answer "
                      f"(for example `{self.var} = ...`).", "TRANSFER")]
 
@@ -343,7 +384,7 @@ class Tutor:
         self.pending["tries"] += 1
         if line.kind == "solutions" and solution_set(line, self.var) == truth:
             self._set_phase("done", "Solved the transfer problem: the misconception looks fixed.")
-            return [_msg("Perfect. You spotted the same trap on a new problem. That's real understanding. ✅")]
+            return [_msg("Perfect. You spotted the same trap on a new problem. That's real understanding.")]
         if self.pending["tries"] >= 2:
             self._set_phase("done", "Transfer problem still wrong after 2 tries: flag this topic for more practice.")
             return [_msg(f"Not quite. {self.diag.concept if self.diag else ''} "

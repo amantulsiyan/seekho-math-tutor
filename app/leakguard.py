@@ -62,3 +62,21 @@ def leaks(text: str, truth: sp.Set, var: str = "x", fix: str | None = None,
     if fix and not allow_fix and _squash(fix) in _squash(text):
         return "shows the corrected step too early"
     return None
+
+
+def leaks_fix_part(text: str, fix: str | None, known: tuple[str, ...] = ()) -> str | None:
+    """Stricter check for free-form (LLM) replies: either side of the corrected step
+    counts as a leak, unless the student already has it (question or their own lines)."""
+    if not fix or "=" not in fix:
+        return None
+    seen = {_squash(k) for k in known}
+    seen |= {_squash(side) for k in known if "=" in k for side in k.split("=")}
+    body = _squash(text)
+    for side in fix.split("="):
+        s = _squash(side)
+        # skip trivial sides (a bare number like "18") and things the student already wrote
+        if not re.search(r"[a-z]", s) or len(s) < 3 or s in seen:
+            continue
+        if s in body:
+            return f"shows part of the corrected step ({side.strip()})"
+    return None

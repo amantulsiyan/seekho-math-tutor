@@ -17,14 +17,15 @@ from PIL import Image, ImageOps
 
 from .llm.base import LLMError, LLMProvider
 from .lines import assign_boxes
+from .llm_tutor import is_broken_maths
 from .parser import ParseError, parse_line
 
 MAX_SIDE = 1600          # px; enough for handwriting, keeps requests small
 LOW_CONFIDENCE = 0.75
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 
-PROMPT = """You are a careful transcriber for a maths teacher. The image shows a Class 10 \
-maths question and a student's handwritten attempt.
+PROMPT = """You are a careful transcriber for a maths teacher. The image shows a maths \
+question (an equation, or a word problem in sentences) and a student's handwritten solution.
 
 Copy EXACTLY what is written. The student's work may contain mistakes. DO NOT correct, \
 solve, simplify, complete or reorder anything. If a line is wrong, copy it wrong. Your \
@@ -32,7 +33,7 @@ copy is used to find the student's mistake, so a "fixed" line ruins everything.
 
 Return JSON only:
 {
-  "question": "the equation to solve, e.g. 3(x+2) = 18",
+  "question": "the full question exactly as written: an equation like 3(x+2) = 18, or the whole word problem",
   "steps": [
     {"text": "one line of the student's working", "confidence": 0.0-1.0}
   ],
@@ -41,6 +42,7 @@ Return JSON only:
 
 Rules:
 - One entry per written line of working, top to bottom. Skip crossed-out lines.
+- Lines may be words, sentences or equations. Copy words exactly too (e.g. "Let the number be x").
 - Write maths in plain text: use ^ for powers, * only if written, sqrt(), ± where written, \
 "or" between answers.
 - confidence = how sure you are you read that line correctly.
@@ -97,10 +99,12 @@ def _check_line(text: str, confidence) -> Line:
     except (TypeError, ValueError):
         conf = 0.5
     line = Line(text=str(text or "").strip(), confidence=conf)
-    try:
-        parse_line(line.text)
-    except ParseError as exc:
-        line.parse_ok, line.parse_error = False, str(exc)
+    # a line of words is fine (word problems); only an equation we can't read needs a look
+    if is_broken_maths(line.text):
+        try:
+            parse_line(line.text)
+        except ParseError as exc:
+            line.parse_ok, line.parse_error = False, str(exc)
     line.needs_confirm = conf < LOW_CONFIDENCE or not line.parse_ok
     return line
 

@@ -22,10 +22,10 @@ _MATH = re.compile(
 _PH = re.compile(r"⟦(\d+)⟧")
 
 SYSTEM = {
-    "hi": ("You translate a friendly maths tutor's messages for a Class 10 student in India into simple, "
+    "hi": ("You translate a friendly maths tutor's messages for a school student in India into simple, "
            "natural Hindi (Devanagari script), the way a kind school teacher speaks. Keep it short. "
            "Common maths words students know in English (equation, bracket, step, term, sign) may stay in English."),
-    "hinglish": ("You translate a friendly maths tutor's messages for a Class 10 student in India into Hinglish: "
+    "hinglish": ("You translate a friendly maths tutor's messages for a school student in India into Hinglish: "
                  "Hindi written in Roman (English) letters, mixed with English words, the way Indian students text. "
                  "Example: 'Yeh line dekho, yahan kuch galat ho gaya hai.' Keep it short and friendly."),
 }

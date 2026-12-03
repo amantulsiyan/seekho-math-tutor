@@ -182,3 +182,45 @@ def test_every_rule_full_ladder_no_leak(question, work, path):
     for m in seen:
         vals = set(stated_values(m["text"], "x")) - t.student_values
         assert not (vals & truth), (m["level"], m["text"])
+
+
+def test_question_gets_an_answer_not_a_hint():
+    t = Tutor(Q, WORK)
+    t.start()
+    pos = t.pos
+    out = t.respond("text", "why can't I just add 2?")
+    assert t.pos == pos and t.state["mode"] == "normal"   # ladder not moved, not scaffold
+    assert out and "Good question" in out[0]["text"]
+    assert_no_answer(t, out)
+
+
+def test_chit_chat_does_not_burn_a_hint():
+    t = Tutor(Q, WORK)
+    t.start()
+    hints_before = t.state["hints_used"]
+    out = t.respond("text", "hmm")
+    assert t.state["hints_used"] == hints_before
+    assert "Hint" in out[0]["text"]
+
+
+class _LeakyLLM:
+    def text_json(self, system, user):
+        if "label" in system:
+            return {"label": "question"}
+        return {"reply": "The 3 must multiply both terms, giving `3x + 6`. Try again."}
+
+
+def test_question_answer_cannot_show_part_of_the_fix():
+    t = Tutor(Q, WORK, llm=_LeakyLLM())
+    t.translator.llm = None                       # keep English, no translation call
+    t.start()
+    out = t.respond("text", "why is my line wrong?")
+    assert "3x + 6" not in out[0]["text"] and "3x+6" not in out[0]["text"].replace(" ", "")
+    assert any(e["event"] == "leak_blocked" and "part of the corrected" in e["reason"] for e in t.trace)
+
+
+def test_fix_part_allows_what_student_already_wrote():
+    from app.leakguard import leaks_fix_part
+    assert leaks_fix_part("Look at `3x + 2` again", "3x + 6 = 18", ("3(x+2) = 18", "3x + 2 = 18")) is None
+    assert leaks_fix_part("Compare with 18", "3x + 6 = 18", ()) is None
+    assert leaks_fix_part("it is 3x+6", "3x + 6 = 18", ()) is not None

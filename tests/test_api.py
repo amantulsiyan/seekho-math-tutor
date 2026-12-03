@@ -71,6 +71,16 @@ def test_bad_line_gives_422(client):
     assert r.status_code == 422 and "couldn't read" in r.json()["detail"]
 
 
+def test_word_problem_uses_llm_engine(client, monkeypatch):
+    monkeypatch.setattr(FakeLLM, "text_json", lambda self, s, u: {
+        "first_wrong_line": 1, "mistake": "Wrong operation", "hints": ["Look again."],
+        "corrected_line": "3 x 12 = 36", "final_answer": "36", "is_complete": True})
+    r = client.post("/api/start", json={"question": "A pen costs 12. What do 3 pens cost?",
+                                        "steps": ["3 + 12 = 15"]})
+    assert r.status_code == 200
+    assert r.json()["state"]["engine"] == "llm" and r.json()["state"]["bad_line"] == 0
+
+
 def test_unknown_session(client):
     r = client.post("/api/respond", json={"session_id": "nope", "kind": "hint"})
     assert r.status_code == 404

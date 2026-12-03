@@ -1,6 +1,6 @@
 # MathMind: find the line where your thinking broke
 
-A web prototype for Class 10 students. You upload a photo of a maths question and your handwritten attempt.
+A web prototype for school students. You upload a photo of a maths question and your handwritten attempt.
 MathMind finds **the first line where your working went wrong**, works out **which misconception caused it**,
 and walks you to the fix with hints that **never give away the final answer**, in **English, हिन्दी or Hinglish**.
 
@@ -10,8 +10,9 @@ and walks you to the fix with hints that **never give away the final answer**, i
 
 ## Setup
 
-Needs Python 3.11+ and a free [Groq](https://console.groq.com) API key (only used to read handwriting and to
-understand free-text replies; the maths itself runs locally).
+Needs Python 3.11+, Node 18+, and an [OpenAI](https://platform.openai.com) API key. The key is used to read
+handwriting, check word problems and understand free-text replies; equation steps are checked locally by SymPy.
+Groq still works: set `LLM_PROVIDER=groq` and `GROQ_API_KEY` in `.env`.
 
 ```bash
 git clone https://github.com/amantulsiyan/seekho-math-tutor.git
@@ -20,12 +21,16 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # Windows: copy .env.example .env
-# open .env and put your key after GROQ_API_KEY=
+# open .env and put your key after OPENAI_API_KEY=
+cd frontend && npm install && npm run build && cd ..   # builds the React app into frontend/dist
 uvicorn app.main:app --port 8000
 ```
 
 Open http://localhost:8000. No photo handy? Click a sample on the first screen, or use **"Or type it instead"**,
-which works even without an API key.
+which works for equations even without an API key.
+
+Front-end development with hot reload: run the API as above, then `cd frontend && npm run dev` and open
+http://localhost:5173 (it proxies `/api` to port 8000).
 
 Run the tests (no API key or network needed, the LLM is faked):
 
@@ -194,8 +199,9 @@ app/
   leakguard.py     blocks any message that gives away the answer
   i18n.py          Hindi / Hinglish translation with the maths protected
   tutor.py         adaptive state machine (fix → finish → transfer → done)
-  llm/             provider interface + Groq implementation
-static/            index.html, app.js, style.css (no build step)
+  llm/             provider interface + OpenAI (default) and Groq implementations
+  llm_tutor.py     word problems: the model finds the line, SymPy cross-checks every equation step
+frontend/          React + TypeScript (Vite): src/components/ holds each screen and the shared UI pieces
 tests/             pytest suite
 samples/           sample images for the demo
 scripts/           command-line pipeline runner
