@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { ArrowRight, Image as ImageIcon, ListChecks, Plus, RotateCcw, X } from "lucide-react";
 import type { Strings } from "../i18n";
-import type { Extraction } from "../types";
+import type { Box, Extraction } from "../types";
 import { PhotoMarker } from "./PhotoMarker";
 import { Button, Card, IconButton, Status, type StatusKind } from "./ui";
 
-interface Row { id: number; text: string; flagged: boolean; note: string | null }
+// each row keeps the position of its line on the photo, so edits and removals don't lose the red ring
+interface Row { id: number; text: string; flagged: boolean; note: string | null; box: Box | null }
 interface Prob { question: string; rows: Row[] }
 
-export interface ConfirmedProblem { question: string; steps: string[] }
+export interface ConfirmedProblem { question: string; steps: string[]; boxes: (Box | null)[] }
 
 interface Props {
   t: Strings;
@@ -20,13 +21,14 @@ interface Props {
 }
 
 let nextId = 0;
-const row = (text = "", flagged = false, note: string | null = null): Row => ({ id: nextId++, text, flagged, note });
+const row = (text = "", flagged = false, note: string | null = null, box: Box | null = null): Row =>
+  ({ id: nextId++, text, flagged, note, box });
 const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } };
 
 export function ConfirmStep({ t, extraction, imageUrl, status, onBack, onConfirm }: Props) {
   const [probs, setProbs] = useState<Prob[]>(() => extraction.problems.map((p) => ({
     question: p.question.text,
-    rows: p.steps.map((s) => row(s.text, s.needs_confirm, s.parse_error)),
+    rows: p.steps.map((s) => row(s.text, s.needs_confirm, s.parse_error, s.box)),
   })));
   const warnings = extraction.warnings.join(" ");
   const many = probs.length > 1;
@@ -40,7 +42,10 @@ export function ConfirmStep({ t, extraction, imageUrl, status, onBack, onConfirm
   const addRow = (pi: number) => patch(pi, (p) => ({ ...p, rows: [...p.rows, row()] }));
 
   const confirm = () => onConfirm(probs
-    .map((p) => ({ question: p.question.trim(), steps: p.rows.map((r) => r.text.trim()).filter(Boolean) }))
+    .map((p) => {
+      const kept = p.rows.filter((r) => r.text.trim());     // the server drops empty lines the same way
+      return { question: p.question.trim(), steps: kept.map((r) => r.text.trim()), boxes: kept.map((r) => r.box) };
+    })
     .filter((p) => p.question && p.steps.length));
 
   return (

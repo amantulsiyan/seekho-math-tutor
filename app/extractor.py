@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from .llm.base import LLMError, LLMProvider
-from .lines import assign_boxes
+from .lines import assign_boxes, assign_page_boxes
 from .llm_tutor import is_broken_maths
 from .parser import ParseError, parse_line
 
@@ -150,11 +150,17 @@ def build_extraction(raw: dict, image_hash: str = "", image: bytes | None = None
     problems = [p for p in problems if p.question.text or p.steps] or [Problem(_check_line("", 0.0), [])]
 
     ex = Extraction(problems, str(raw.get("notes") or ""), image_hash)
-    # the ink-band line finder maps bands to one solution, so only draw boxes for a single question
+    # where each line is on the photo, found from the pixels, so the UI can circle the wrong one
     if image is not None and len(problems) == 1:
         boxes = assign_boxes(image, len(problems[0].steps))
         for line, box in zip(problems[0].steps, boxes or []):
             line.box = box
+    elif image is not None:
+        # several questions: only when every line on the page is accounted for, one band each
+        page = assign_page_boxes(image, [len(p.steps) for p in problems])
+        for problem, boxes in zip(problems, page or []):
+            for line, box in zip(problem.steps, boxes):
+                line.box = box
     if all(not p.question.text for p in problems):
         ex.warnings.append("No question found. Please type the question.")
     if all(not p.steps for p in problems):

@@ -19,7 +19,7 @@ interface Session {
   lines: string[];
   messages: Message[];
   state: TutorState;
-  multi: boolean;          // a multi-question page: show typed working per question, not the photo
+  boxes: (Box | null)[][]; // per question: where each line is on the photo (empty when typed)
 }
 
 export default function App() {
@@ -64,11 +64,12 @@ export default function App() {
     if (!problems.length) return setStatus({ kind: "error", text: t.needInput });
     if (!fromPhoto) setImageUrl(null);
     const multi = problems.length > 1;
+    const boxes = fromPhoto ? problems.map((p) => p.boxes) : [];
     setStatus({ kind: "busy", text: t.checking });
     try {
       const r = multi ? await api.startPage(problems, lang)
         : await api.start(problems[0].question, problems[0].steps, lang);
-      setSession({ id: r.session_id, question: r.question, lines: r.lines, messages: r.messages, state: r.state, multi });
+      setSession({ id: r.session_id, question: r.question, lines: r.lines, messages: r.messages, state: r.state, boxes });
       setStatus(idle);
       setStep("tutor");
       readNew(0, r.messages);
@@ -101,10 +102,8 @@ export default function App() {
     setStep("upload");
   };
 
-  // the photo + red ring only make sense for a single question whose line count is unchanged
-  const single = !!extraction && extraction.problems.length === 1;
-  const boxes: (Box | null)[] = single && session && extraction!.problems[0].steps.length === session.lines.length
-    ? extraction!.problems[0].steps.map((s) => s.box) : [];
+  // where each line of the question being worked on sits on the photo (a page can hold several questions)
+  const boxes: (Box | null)[] = session?.boxes[(session.state.problem ?? 1) - 1] ?? [];
 
   return (
     <>
@@ -114,7 +113,7 @@ export default function App() {
         {step === "upload" && (
           <UploadStep t={t} status={status} onPhoto={analyse}
             onSample={async (name) => { try { analyse(await api.sample(name)); } catch (e) { fail(e); } }}
-            onTyped={(q, l) => start([{ question: q, steps: l }], false)} />
+            onTyped={(q, l) => start([{ question: q, steps: l, boxes: [] }], false)} />
         )}
         {step === "confirm" && extraction && (
           <ConfirmStep t={t} extraction={extraction} imageUrl={imageUrl} status={status}
@@ -122,7 +121,7 @@ export default function App() {
         )}
         {step === "tutor" && session && (
           <TutorStep t={t} question={session.question} lines={session.lines}
-            imageUrl={session.multi ? null : imageUrl} boxes={boxes}
+            imageUrl={imageUrl} boxes={boxes}
             messages={session.messages} state={session.state} waiting={waiting} onSend={send} onRestart={reset}
             voice={ttsAvailable ? speech : null} />
         )}

@@ -182,7 +182,7 @@ class LLMTutor:
 
     def snapshot(self) -> dict:
         s = dict(self.state)
-        s.update(engine=self.engine, lang=self.lang, expect="line", bad_line=self.bad_idx,
+        s.update(engine=self.engine, lang=self.lang, expect="line", bad_line=self.bad_idx, bad_text=None,
                  anchor=self.accepted[-1] if self.accepted else None, ladder=[], ladder_pos=self.hint_pos,
                  level_name="")
         return s

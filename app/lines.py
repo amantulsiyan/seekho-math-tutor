@@ -91,3 +91,25 @@ def assign_boxes(image_bytes: bytes, n_steps: int) -> list[list[int]] | None:
     if n_steps == 0 or len(boxes) < n_steps or len(boxes) > n_steps + 3:
         return None
     return boxes[-n_steps:]
+
+
+def assign_page_boxes(image_bytes: bytes, steps_per_question: list[int]) -> list[list[list[int]]] | None:
+    """Boxes for every question's steps on a page holding several questions.
+
+    The bands must match the page exactly, one band per line: each question's line, then its
+    steps, question after question. Anything else (a question written over two lines, a stray
+    mark) returns None, so the UI circles the line in the typed list rather than in the wrong
+    place on the photo.
+    """
+    try:
+        boxes = find_line_boxes(image_bytes)
+    except Exception:
+        return None
+    if not steps_per_question or len(boxes) != sum(1 + n for n in steps_per_question):
+        return None
+    out, i = [], 0
+    for n in steps_per_question:
+        i += 1                                 # the question's own line
+        out.append(boxes[i:i + n])
+        i += n
+    return out

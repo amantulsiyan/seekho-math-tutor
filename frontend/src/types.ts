@@ -29,7 +29,8 @@ export interface TutorState {
   phase: Phase;
   mode: "normal" | "scaffold";
   expect: "line" | "number" | "practice" | null;
-  bad_line: number | null;
+  bad_line: number | null;  // the first wrong line of the working, 0-based
+  bad_text?: string | null; // a wrong line the student typed in the chat, as they wrote it
   engine?: "llm";
   hints_used: number;
   problem?: number;         // 1-based index of the question being worked on, on a multi-question page

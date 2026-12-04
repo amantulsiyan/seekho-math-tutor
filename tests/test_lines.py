@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from app.lines import assign_boxes, find_line_boxes
+from app.lines import assign_boxes, assign_page_boxes, find_line_boxes
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 
@@ -44,3 +44,20 @@ def test_mismatch_gives_no_boxes():
 def test_real_sample_lines():
     data = (SAMPLES / "synthetic_dist_error.jpg").read_bytes()
     assert len(find_line_boxes(data)) == 4      # question + 3 lines of working
+
+
+def test_page_with_two_questions_gets_a_box_per_step():
+    """Each question's steps get their own bands, skipping each question's line."""
+    data = (SAMPLES / "two_questions.png").read_bytes()
+    boxes = assign_page_boxes(data, [3, 3])
+    assert boxes is not None and [len(b) for b in boxes] == [3, 3]
+    every = [b for q in boxes for b in q]
+    tops = [b[1] for b in every]
+    assert tops == sorted(tops)                       # top to bottom, question 1 before question 2
+    assert boxes[1][0][1] > boxes[0][-1][3]           # Q2's first step is below Q1's last step
+
+
+def test_page_that_does_not_add_up_gives_no_boxes():
+    data = (SAMPLES / "two_questions.png").read_bytes()
+    assert assign_page_boxes(data, [3, 2]) is None    # one band unaccounted for: don't guess
+    assert assign_page_boxes(data, []) is None

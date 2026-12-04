@@ -158,6 +158,21 @@ export function PenUnderline({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Circle something in red pen, the same hand-drawn ring as on the photo, drawn in when it appears.
+ * Used for a wrong line when there is no photo position for it: typed working, or a line typed in the chat.
+ */
+export function Ringed({ children }: { children: ReactNode }) {
+  return (
+    <span className="ringed">
+      {children}
+      <svg className="ringed-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        <ellipse className="ring" cx="50" cy="50" rx="49" ry="46" pathLength={1} />
+      </svg>
+    </span>
+  );
+}
+
 /** Tutor text: `maths` in backticks becomes a styled chip, ^2 becomes a superscript. */
 export function RichText({ text }: { text: string }) {
   const parts = text.split(/(`[^`]+`)/g);

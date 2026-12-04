@@ -99,3 +99,16 @@ def test_extract_gives_up_cleanly():
 def test_no_images():
     with pytest.raises(ValueError):
         extract([], FakeLLM([]))
+
+
+def test_page_with_two_questions_gets_line_positions():
+    """So the UI can circle the wrong line on the photo for every question on the page."""
+    from pathlib import Path
+    data = prepare_image((Path(__file__).resolve().parent.parent / "samples" / "two_questions.png").read_bytes())
+    step = lambda t: {"text": t, "confidence": 0.95}
+    ex = build_extraction({"problems": [
+        {"question": "3(x + 2) = 18", "steps": [step("3x + 2 = 18"), step("3x = 16"), step("x = 16/3")]},
+        {"question": "2x + 5 = 11", "steps": [step("2x = 11 + 5"), step("2x = 16"), step("x = 8")]},
+    ]}, image=data)
+    assert all(s.box is not None for p in ex.problems for s in p.steps)
+    assert ex.problems[1].steps[0].box[1] > ex.problems[0].steps[-1].box[3]

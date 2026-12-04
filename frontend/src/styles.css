@@ -345,9 +345,20 @@ svg.sk .dot { fill: currentColor; }
 .typed-working li { position: relative; display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem .6rem 0; font-family: var(--mathface); color: var(--blue); border-top: 1px solid var(--rule); }
 .typed-working li:first-child { border-top: 0; }
 .typed-working .line-num { align-self: stretch; display: grid; place-items: center; width: 2.4rem; margin: -.6rem 0; border-right: 1.5px solid var(--margin); }
-.typed-working li.is-bad { box-shadow: inset 0 0 0 2.5px var(--pen-bright); background: var(--pen-soft); border-radius: 10px; animation: enter .4s var(--ease) both; }
+.typed-working li.is-bad { padding-top: .85rem; padding-bottom: .85rem; }
+.typed-working li.is-bad .typed-line { flex: 0 1 auto; margin-right: .6rem; }
+.typed-working.under-photo { margin-top: 1rem; }
 .typed-line { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.typed-tag { flex: none; rotate: -3deg; font: 700 1.08rem/1.1 var(--hand); color: var(--pen); }
+
+/* a red-pen ring around a wrong line that has no place on the photo (typed working, or a line typed in the chat) */
+.ringed { position: relative; display: inline-block; padding: 0 .15em; }
+.ringed-svg {
+  position: absolute; left: -.6em; top: -.45em; width: calc(100% + 1.2em); height: calc(100% + .9em);
+  overflow: visible; pointer-events: none;
+}
+.ring-note { flex: none; rotate: -3deg; font: 700 1.1rem/1.1 var(--hand); color: var(--pen); white-space: nowrap; animation: fade-in .3s ease .65s both; }
+.chat-note { margin: .45rem .3rem 0 0; }
+.bubble-student .ringed-svg { left: -.75em; width: calc(100% + 1.5em); top: -.55em; height: calc(100% + 1.1em); }
 
 /* ---------- chat: the tutor writes on the page, the student replies in a pill ---------- */
 .chat-card { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h) - 3.5rem); min-height: 540px; padding: 0; overflow: hidden; }

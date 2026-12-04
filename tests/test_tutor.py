@@ -253,3 +253,20 @@ def test_hint_when_every_line_is_right_but_unfinished():
         msgs = t.respond(kind)
         assert "2x = 6" in texts(msgs)
         assert_no_answer(t, msgs)
+
+
+def test_marks_the_first_wrong_line_for_the_red_circle():
+    """The UI circles the first wrong line: on the photo (bad_line), or in the chat (bad_text) when the
+    mistake is in a line the student typed after fixing the first one."""
+    t = Tutor("Solve 5x - 3 = 2x + 9", ["5x - 2x = 9 - 3", "3x = 6", "x = 2"])
+    t.start()
+    s = t.snapshot()
+    assert s["bad_line"] == 0 and s["bad_text"] is None       # on the photo: line 1
+    t.respond("line", "5x - 2x = 9 + 3")                      # fixed it
+    assert t.snapshot()["bad_line"] is None and t.snapshot()["bad_text"] is None
+    t.respond("line", "3x = 10")                              # a new mistake, typed in the chat
+    assert t.snapshot()["bad_text"] == "3x = 10"
+    t.respond("line", "3x = 11")                              # another wrong try: keep the first one circled
+    assert t.snapshot()["bad_text"] == "3x = 10"
+    t.respond("line", "3x = 12")                              # fixed: nothing circled
+    assert t.snapshot()["bad_text"] is None and t.state["phase"] == "finish"

@@ -66,6 +66,7 @@ class Tutor:
         self.anchor: ParsedLine = self.q  # last line known to be correct
         self.bad: ParsedLine | None = None
         self.bad_idx: int | None = None
+        self.bad_typed: str | None = None  # a wrong line typed in the chat (not on the photo), as written
         self.diag: Diagnosis | None = None
         self.ladder: list[str] = []
         self.pos = 0
@@ -127,6 +128,7 @@ class Tutor:
         s["level_name"] = hints.LEVEL_NAMES.get(s["level"], "")
         s["expect"] = self.expect
         s["bad_line"] = self.bad_idx
+        s["bad_text"] = self.bad_typed
         s["anchor"] = self.anchor.raw if self.anchor else None
         s["ladder"] = self.ladder
         s["ladder_pos"] = self.pos
@@ -136,6 +138,8 @@ class Tutor:
 
     def _open_mistake(self, prev, cur, idx, diag: Diagnosis) -> list[dict]:
         self.anchor, self.bad, self.bad_idx, self.diag = prev, cur, idx, diag
+        # the first wrong line the student typed in the chat stays marked until it's fixed
+        self.bad_typed = cur.raw if idx is None else None
         if cur.kind == "solutions":
             self.student_values |= set(cur.values)
         self.ladder = list(LADDER) if self.state["mode"] == "normal" else ["L0"] + list(SCAFFOLD)
@@ -286,6 +290,7 @@ class Tutor:
 
     def _step_correct(self, line: ParsedLine) -> list[dict]:
         self.anchor = line
+        self.bad_typed = None
         solved = line.kind == "solutions" and solution_set(line, self.var) == self.truth
         if self.state["phase"] == "fix":
             fast = self.state["hints_used"] <= 1 and self.state["wrong_replies"] == 0
