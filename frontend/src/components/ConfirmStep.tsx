@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ArrowRight, Image as ImageIcon, ListChecks, Plus, RotateCcw, X } from "lucide-react";
 import type { Strings } from "../i18n";
 import type { Extraction } from "../types";
 import { PhotoMarker } from "./PhotoMarker";
@@ -44,17 +44,17 @@ export function ConfirmStep({ t, extraction, imageUrl, status, onBack, onConfirm
     .filter((p) => p.question && p.steps.length));
 
   return (
-    <div className="grid-2">
+    <div className={imageUrl ? "grid-2" : "single"}>
       {imageUrl && (
-        <Card title={t.yourPhoto}>
+        <Card title={t.yourPhoto} icon={ImageIcon} className="sticky-card">
           <PhotoMarker src={imageUrl} box={null} label="" />
         </Card>
       )}
-      <Card title={t.confirmTitle}>
-        <p className="muted small">{t.confirmBody}</p>
+      <Card title={t.confirmTitle} icon={ListChecks}>
+        <p className="card-sub">{t.confirmBody}</p>
         {probs.map((p, pi) => (
           <div key={pi} className="sheet-group">
-            {many && <p className="sheet-head">{`${t.question} ${pi + 1}`}</p>}
+            {many && <p className="sheet-head"><span className="sheet-badge">{pi + 1}</span>{t.question}</p>}
             <div className="sheet">
               <div className="sheet-row sheet-q">
                 <span className="sheet-label">Q</span>
@@ -71,13 +71,15 @@ export function ConfirmStep({ t, extraction, imageUrl, status, onBack, onConfirm
                 </div>
               ))}
             </div>
-            <Button variant="plain" size="sm" icon={Plus} onClick={() => addRow(pi)}>{t.addLine}</Button>
+            <Button variant="plain" size="sm" icon={Plus} className="add-line" onClick={() => addRow(pi)}>{t.addLine}</Button>
           </div>
         ))}
         <Status kind={status.kind ?? (warnings ? "warn" : null)} text={status.text || warnings} />
-        <div className="row end">
-          <Button variant="secondary" onClick={onBack}>{t.startOver}</Button>
-          <Button disabled={status.kind === "busy"} onClick={confirm}>{t.confirmGo}</Button>
+        <div className="card-foot">
+          <Button variant="secondary" icon={RotateCcw} onClick={onBack}>{t.startOver}</Button>
+          <Button disabled={status.kind === "busy"} onClick={confirm} className="btn-go">
+            {t.confirmGo}<ArrowRight size={17} strokeWidth={2.2} aria-hidden />
+          </Button>
         </div>
       </Card>
     </div>

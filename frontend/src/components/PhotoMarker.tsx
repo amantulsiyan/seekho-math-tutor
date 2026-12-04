@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import type { Box } from "../types";
 
 /**
@@ -12,6 +13,7 @@ export function PhotoMarker({ src, box, label }: { src: string; box: Box | null;
       <img src={src} alt="Your handwritten working" />
       {ring && (
         <svg className="photo-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden>
+          <ellipse className="ring-halo" cx={ring.cx} cy={ring.cy} rx={ring.rx} ry={ring.ry} />
           <ellipse className="ring" cx={ring.cx} cy={ring.cy} rx={ring.rx} ry={ring.ry} pathLength={1} />
         </svg>
       )}
@@ -20,7 +22,9 @@ export function PhotoMarker({ src, box, label }: { src: string; box: Box | null;
         const right = (ring.cx + ring.rx) / 10, left = (ring.cx - ring.rx) / 10;
         const side = right < 72 ? { left: `${right}%`, transform: "translate(8px, -50%)" }
           : { left: `${left}%`, transform: "translate(calc(-100% - 8px), -50%)" };
-        return <figcaption className="photo-tag" style={{ ...side, top: `${ring.cy / 10}%` }}>{label}</figcaption>;
+        return <figcaption className="photo-tag" style={{ ...side, top: `${ring.cy / 10}%` }}>
+          <CircleAlert size={13} strokeWidth={2.4} aria-hidden />{label}
+        </figcaption>;
       })()}
     </figure>
   );

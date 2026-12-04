@@ -108,7 +108,7 @@ export default function App() {
 
   return (
     <>
-      <Header t={t} lang={lang} onLang={setLang} dark={dark} onToggleTheme={toggle}
+      <Header t={t} step={["upload", "confirm", "tutor"].indexOf(step)} lang={lang} onLang={setLang} dark={dark} onToggleTheme={toggle}
         ttsAvailable={ttsAvailable} autoRead={autoRead} onToggleAutoRead={() => { if (autoRead) speech.stop(); toggleAutoRead(); }} />
       <main className="page" key={step}>
         {step === "upload" && (
@@ -127,7 +127,7 @@ export default function App() {
             voice={ttsAvailable ? speech : null} />
         )}
       </main>
-      <footer className="footer muted small">{t.footer}</footer>
+      <footer className="footer">{t.footer}</footer>
     </>
   );
 }
