@@ -152,7 +152,8 @@ def build_extraction(raw: dict, image_hash: str = "", image: bytes | None = None
     ex = Extraction(problems, str(raw.get("notes") or ""), image_hash)
     # where each line is on the photo, found from the pixels, so the UI can circle the wrong one
     if image is not None and len(problems) == 1:
-        boxes = assign_boxes(image, len(problems[0].steps))
+        # the question was read off the photo, so it is written there above the working
+        boxes = assign_boxes(image, len(problems[0].steps), question_on_photo=bool(problems[0].question.text))
         for line, box in zip(problems[0].steps, boxes or []):
             line.box = box
     elif image is not None:

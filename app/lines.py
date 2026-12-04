@@ -124,11 +124,14 @@ def find_line_boxes(image_bytes: bytes) -> list[list[int]]:
     return _find(image_bytes)[0]
 
 
-def _fits(boxes: list[list[int]], n_steps: int) -> bool:
-    return 0 < n_steps <= len(boxes) <= n_steps + 3
+def _fits(boxes: list[list[int]], n_steps: int, question_on_photo: bool) -> bool:
+    # the question written above the working needs a band of its own: with only n bands, two
+    # lines have run together, and the last n would put step 1 on the question
+    least = n_steps + (1 if question_on_photo else 0)
+    return 0 < n_steps and least <= len(boxes) <= n_steps + 3
 
 
-def assign_boxes(image_bytes: bytes, n_steps: int) -> list[list[int]] | None:
+def assign_boxes(image_bytes: bytes, n_steps: int, question_on_photo: bool = False) -> list[list[int]] | None:
     """Boxes for the student's n_steps lines (the last n bands), or None if they don't fit."""
     try:
         upright, sideways = _find(image_bytes)
@@ -136,7 +139,7 @@ def assign_boxes(image_bytes: bytes, n_steps: int) -> list[list[int]] | None:
         return None
     # upright first; sideways only when the rows don't fit (sideways writing makes one tall band)
     for boxes in (upright, sideways):
-        if _fits(boxes, n_steps):
+        if _fits(boxes, n_steps, question_on_photo):
             return boxes[-n_steps:]
     return None
 

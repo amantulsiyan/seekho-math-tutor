@@ -36,6 +36,17 @@ def test_steps_are_the_last_bands():
     assert len(boxes) == 3 and boxes[0][1] > 150
 
 
+def test_question_on_photo_never_gets_step_ring():
+    # question + 4 steps written, but two lines ran together into one band: only 4 bands.
+    # The last 4 would start at the question, so circle nothing on the photo instead.
+    assert assign_boxes(page(lines=4), 4, question_on_photo=True) is None
+    # all 5 bands found: steps are the last 4, below the question
+    boxes = assign_boxes(page(lines=5), 4, question_on_photo=True)
+    assert len(boxes) == 4 and boxes[0][1] > 150
+    # question not on the photo: 4 bands are the 4 steps
+    assert len(assign_boxes(page(lines=4), 4)) == 4
+
+
 def test_mismatch_gives_no_boxes():
     assert assign_boxes(page(lines=2), 3) is None
     assert assign_boxes(page(lines=0), 1) is None
