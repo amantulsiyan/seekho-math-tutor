@@ -239,3 +239,15 @@ input:disabled { opacity: .6; }
   .card, input, textarea, .btn-secondary { border: 1px solid var(--line); }
 }
 @keyframes fade-in { from { opacity: 0; } }
+
+/* ---------- read aloud ---------- */
+.bubble-tutor { position: relative; }
+.speak-btn {
+  display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem; margin: .35rem 0 -.1rem; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle;
+  transition: transform .2s var(--ease), background-color .2s ease, color .2s ease;
+}
+.speak-btn:hover { background: var(--fill); color: var(--ink); }
+.speak-btn:active { transform: scale(.9); transition-duration: .08s; }
+.speak-btn.is-active { color: var(--accent); background: var(--accent-soft); }
+.icon-btn.is-on { color: var(--accent); background: var(--accent-soft); }

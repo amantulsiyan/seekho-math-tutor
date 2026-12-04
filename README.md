@@ -14,6 +14,10 @@ Needs Python 3.11+, Node 18+, and an [OpenAI](https://platform.openai.com) API k
 handwriting, check word problems and understand free-text replies; equation steps are checked locally by SymPy.
 Groq still works: set `LLM_PROVIDER=groq` and `GROQ_API_KEY` in `.env`.
 
+Read-aloud (optional): add `DEEPGRAM_API_KEY` to `.env` and a speaker button appears on every tutor message.
+Deepgram's Aura voices (`DEEPGRAM_TTS_MODEL`, default `aura-2-thalia-en`) read English and Hinglish. Deepgram has
+no Hindi voice, so Hindi is read by OpenAI when `OPENAI_API_KEY` is set, and is otherwise silent.
+
 ```bash
 git clone https://github.com/amantulsiyan/seekho-math-tutor.git
 cd seekho-math-tutor

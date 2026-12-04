@@ -43,6 +43,11 @@ const en = {
   toDark: "Switch to dark mode",
   toLight: "Switch to light mode",
   language: "Language",
+  readAloud: "Read aloud",
+  stopReading: "Stop reading",
+  loadingAudio: "Preparing audio",
+  autoReadOn: "Turn off auto read-aloud",
+  autoReadOff: "Read new messages aloud automatically",
 };
 export type Strings = typeof en;
 

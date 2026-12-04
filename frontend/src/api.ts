@@ -38,6 +38,14 @@ export const api = {
   respond(sessionId: string, kind: ReplyKind, content: string, lang: Lang) {
     return call<Turn>("/api/respond", json({ session_id: sessionId, kind, content, lang }));
   },
+  config() {
+    return call<{ tts: boolean; tts_langs: Lang[] }>("/api/config");
+  },
+  /** Register a message for read-aloud; returns the URL that streams its MP3. */
+  async ttsUrl(text: string, lang: Lang): Promise<string> {
+    const r = await call<{ url: string }>("/api/tts", json({ text, lang }));
+    return r.url;
+  },
   async sample(name: string): Promise<File> {
     const r = await fetch(`/samples/${name}`);
     if (!r.ok) throw new ApiError("Couldn't load the sample.");

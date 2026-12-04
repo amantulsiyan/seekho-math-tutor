@@ -1,13 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { ConfirmStep, type ConfirmedProblem } from "./components/ConfirmStep";
 import { Header } from "./components/Header";
 import { TutorStep } from "./components/TutorStep";
 import { UploadStep } from "./components/UploadStep";
 import type { StatusKind } from "./components/ui";
-import { useLang, useTheme } from "./hooks";
+import { useAutoRead, useLang, useTheme } from "./hooks";
+import { useSpeech } from "./speech";
 import { strings } from "./i18n";
-import type { Box, Extraction, Message, ReplyKind, TutorState } from "./types";
+import type { Box, Extraction, Lang, Message, ReplyKind, TutorState } from "./types";
 
 type Status = { kind: StatusKind | null; text: string };
 const idle: Status = { kind: null, text: "" };
@@ -25,6 +26,19 @@ export default function App() {
   const { dark, toggle } = useTheme();
   const { lang, setLang } = useLang();
   const t = strings(lang);
+  const { autoRead, toggleAutoRead } = useAutoRead();
+  const speech = useSpeech(lang);
+  // read-aloud languages depend on the keys set on the server (Deepgram has no Hindi voice)
+  const [ttsLangs, setTtsLangs] = useState<Lang[]>([]);
+  useEffect(() => { api.config().then((c) => setTtsLangs(c.tts_langs ?? [])).catch(() => setTtsLangs([])); }, []);
+  const ttsAvailable = ttsLangs.includes(lang);
+
+  /** Auto read-aloud: speak the tutor messages that just arrived, as one clip. */
+  const readNew = (offset: number, fresh: Message[]) => {
+    if (!ttsAvailable || !autoRead) return;
+    const tutor = fresh.map((m, i) => ({ m, i: offset + i })).filter((x) => x.m.role === "tutor");
+    if (tutor.length) speech.speak(String(tutor[tutor.length - 1].i), tutor.map((x) => x.m.text).join(" "));
+  };
 
   const [step, setStep] = useState<"upload" | "confirm" | "tutor">("upload");
   const [status, setStatus] = useState<Status>(idle);
@@ -57,17 +71,21 @@ export default function App() {
       setSession({ id: r.session_id, question: r.question, lines: r.lines, messages: r.messages, state: r.state, multi });
       setStatus(idle);
       setStep("tutor");
+      readNew(0, r.messages);
     } catch (e) { fail(e); }
   };
 
   const send = async (kind: ReplyKind, content = "") => {
     if (!session) return;
     const said = content || (kind === "hint" ? t.askHint : t.sayConfused);
+    speech.stop();
+    const offset = session.messages.length + 1;
     setSession({ ...session, messages: [...session.messages, { role: "student", text: said }] });
     setWaiting(true);
     try {
       const r = await api.respond(session.id, kind, content, lang);
       setSession((s) => s && { ...s, messages: [...s.messages, ...r.messages], state: r.state, question: r.question, lines: r.lines });
+      readNew(offset, r.messages);
     } catch (e) {
       setSession((s) => s && { ...s, messages: [...s.messages, { role: "tutor", text: (e as Error).message }] });
     } finally {
@@ -76,6 +94,7 @@ export default function App() {
   };
 
   const reset = () => {
+    speech.stop();
     setSession(null);
     setExtraction(null);
     setStatus(idle);
@@ -89,7 +108,8 @@ export default function App() {
 
   return (
     <>
-      <Header t={t} lang={lang} onLang={setLang} dark={dark} onToggleTheme={toggle} />
+      <Header t={t} lang={lang} onLang={setLang} dark={dark} onToggleTheme={toggle}
+        ttsAvailable={ttsAvailable} autoRead={autoRead} onToggleAutoRead={() => { if (autoRead) speech.stop(); toggleAutoRead(); }} />
       <main className="page" key={step}>
         {step === "upload" && (
           <UploadStep t={t} status={status} onPhoto={analyse}
@@ -103,7 +123,8 @@ export default function App() {
         {step === "tutor" && session && (
           <TutorStep t={t} question={session.question} lines={session.lines}
             imageUrl={session.multi ? null : imageUrl} boxes={boxes}
-            messages={session.messages} state={session.state} waiting={waiting} onSend={send} onRestart={reset} />
+            messages={session.messages} state={session.state} waiting={waiting} onSend={send} onRestart={reset}
+            voice={ttsAvailable ? speech : null} />
         )}
       </main>
       <footer className="footer muted small">{t.footer}</footer>

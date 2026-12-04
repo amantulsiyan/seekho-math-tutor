@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, CircleHelp, Lightbulb, RotateCcw } from "lucide-react";
+import { ArrowUp, CircleHelp, Lightbulb, Loader2, RotateCcw, Square, Volume2 } from "lucide-react";
 import { levelLabel, type Strings } from "../i18n";
 import type { Box, Message, ReplyKind, TutorState } from "../types";
+import type { SpeechState } from "../speech";
 import { PhotoMarker } from "./PhotoMarker";
 import { Button, Card, RichText } from "./ui";
 
@@ -16,9 +17,16 @@ interface Props {
   waiting: boolean;
   onSend: (kind: ReplyKind, content?: string) => void;
   onRestart: () => void;
+  voice: Voice | null;      // null when read-aloud is not available
 }
 
-export function TutorStep({ t, question, lines, imageUrl, boxes, messages, state, waiting, onSend, onRestart }: Props) {
+export interface Voice {
+  state: SpeechState;
+  speak: (id: string, text: string) => void;
+  stop: () => void;
+}
+
+export function TutorStep({ t, question, lines, imageUrl, boxes, messages, state, waiting, onSend, onRestart, voice }: Props) {
   const bad = state.phase === "fix" ? state.bad_line : null;
   const done = state.phase === "done";
   const total = state.problems_total ?? 1;
@@ -32,7 +40,7 @@ export function TutorStep({ t, question, lines, imageUrl, boxes, messages, state
           : <TypedWorking question={question} lines={lines} bad={bad} label={t.lookHere} />}
       </Card>
       <section className="card chat-card">
-        <ChatLog messages={messages} waiting={waiting} />
+        <ChatLog t={t} messages={messages} waiting={waiting} voice={voice} />
         <Composer t={t} state={state} disabled={done || waiting} onSend={onSend} onRestart={onRestart} />
       </section>
     </div>
@@ -57,7 +65,7 @@ function TypedWorking({ question, lines, bad, label }: { question: string; lines
   );
 }
 
-function ChatLog({ messages, waiting }: { messages: Message[]; waiting: boolean }) {
+function ChatLog({ t, messages, waiting, voice }: { t: Strings; messages: Message[]; waiting: boolean; voice: Voice | null }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, waiting]);
   return (
@@ -68,6 +76,7 @@ function ChatLog({ messages, waiting }: { messages: Message[]; waiting: boolean 
           <div key={i} className={`bubble bubble-${m.role}`}>
             {tag && <div className="bubble-tag">{tag}</div>}
             <RichText text={m.text} />
+            {voice && m.role === "tutor" && <SpeakButton t={t} id={String(i)} text={m.text} voice={voice} />}
           </div>
         );
       })}
@@ -111,5 +120,20 @@ function Composer({ t, state, disabled, onSend, onRestart }:
         <Button variant="plain" size="sm" icon={RotateCcw} className="push-right" onClick={onRestart}>{t.newProblem}</Button>
       </div>
     </div>
+  );
+}
+
+/** Play / stop one tutor message. Shows a spinner while the audio is being made. */
+function SpeakButton({ t, id, text, voice }: { t: Strings; id: string; text: string; voice: Voice }) {
+  const mine = voice.state.id === id;
+  const phase = mine ? voice.state.phase : "idle";
+  const Icon = phase === "loading" ? Loader2 : phase === "playing" ? Square : Volume2;
+  const label = phase === "idle" ? t.readAloud : phase === "loading" ? t.loadingAudio : t.stopReading;
+  return (
+    <button type="button" className={`speak-btn${phase !== "idle" ? " is-active" : ""}`} aria-label={label} title={label}
+      onClick={() => (phase === "idle" ? voice.speak(id, text) : voice.stop())}>
+      <Icon size={14} strokeWidth={2.2} aria-hidden className={phase === "loading" ? "spin" : undefined}
+        fill={phase === "playing" ? "currentColor" : "none"} />
+    </button>
   );
 }

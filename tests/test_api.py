@@ -101,3 +101,13 @@ def test_unknown_session(client):
 def test_bad_kind_rejected(client):
     r = client.post("/api/respond", json={"session_id": "x", "kind": "delete"})
     assert r.status_code == 422
+
+
+def test_page_is_always_revalidated():
+    """A new build must reach students at once: the page itself is never served stale."""
+    from app import main as m
+    if not (m.DIST / "index.html").exists():
+        import pytest
+        pytest.skip("front end not built")
+    r = TestClient(m.app).get("/")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

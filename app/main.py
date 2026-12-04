@@ -9,12 +9,13 @@ Routes
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,7 @@ from .parser import ParseError, is_readable_math
 from .llm_tutor import LLMTutor
 from .tutor import Tutor
 from .walkthrough import Walkthrough
+from . import tts
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -60,6 +62,44 @@ class ProblemIn(BaseModel):
 class PageIn(BaseModel):
     problems: list[ProblemIn] = Field(..., min_length=1, max_length=10)
     lang: str = Field("en", pattern="^(en|hi|hinglish)$")
+
+
+class TTSIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    lang: str = Field("en", pattern="^(en|hi|hinglish)$")
+
+
+@app.get("/api/config")
+def config():
+    """What the front end may show: read-aloud, and in which languages (depends on the keys set)."""
+    return {"tts": tts.available(), "tts_langs": tts.languages()}
+
+
+@app.post("/api/tts")
+def tts_prepare(body: TTSIn):
+    """Step 1 of read-aloud: register the text, get back the URL to stream the audio from."""
+    try:
+        key = tts.prepare(body.text, body.lang)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except LLMError as exc:
+        raise HTTPException(503, str(exc))
+    return {"url": f"/api/tts/{key}"}
+
+
+@app.get("/api/tts/{key}")
+async def tts_stream(key: str):
+    """Step 2: stream the MP3 as the voice provider sends it, so playback starts early."""
+    if not re.fullmatch(r"[0-9a-f]{24}", key):
+        raise HTTPException(404, "Unknown audio.")
+    try:
+        chunks = await tts.open_stream(key)
+    except KeyError:
+        raise HTTPException(404, "This audio has expired. Tap the speaker again.")
+    except LLMError as exc:
+        raise HTTPException(502, str(exc))
+    return StreamingResponse(chunks, media_type="audio/mpeg",
+                             headers={"Cache-Control": "private, max-age=86400"})
 
 
 class RespondIn(BaseModel):
@@ -208,4 +248,8 @@ def favicon():
 @app.get("/")
 def index():
     page = DIST / "index.html"
-    return FileResponse(page) if page.exists() else HTMLResponse(_NOT_BUILT)
+    if not page.exists():
+        return HTMLResponse(_NOT_BUILT)
+    # always revalidate the page, so a new build reaches students straight away
+    # (the JS/CSS it points to have hashed names and can be cached)
+    return FileResponse(page, headers={"Cache-Control": "no-cache"})

@@ -8,6 +8,15 @@ function write(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* private mode: keep it in memory only */ }
 }
 
+/** Read new tutor messages aloud automatically. Off by default; remembered per browser. */
+export function useAutoRead() {
+  const [on, setOn] = useState(() => read("autoread") === "on");
+  const toggle = useCallback(() => {
+    setOn((v) => { write("autoread", v ? "off" : "on"); return !v; });
+  }, []);
+  return { autoRead: on, toggleAutoRead: toggle };
+}
+
 /** Light by default; dark only when the user picks it. Remembered per browser. */
 export function useTheme() {
   const [dark, setDark] = useState(() => read("theme") === "dark");

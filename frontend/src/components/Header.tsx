@@ -1,4 +1,4 @@
-import { Globe, Moon, Sun } from "lucide-react";
+import { Globe, Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { LANG_NAMES, type Strings } from "../i18n";
 import type { Lang } from "../types";
 import { IconButton, Logo } from "./ui";
@@ -9,9 +9,12 @@ interface Props {
   onLang: (l: Lang) => void;
   dark: boolean;
   onToggleTheme: () => void;
+  ttsAvailable: boolean;
+  autoRead: boolean;
+  onToggleAutoRead: () => void;
 }
 
-export function Header({ t, lang, onLang, dark, onToggleTheme }: Props) {
+export function Header({ t, lang, onLang, dark, onToggleTheme, ttsAvailable, autoRead, onToggleAutoRead }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -25,6 +28,10 @@ export function Header({ t, lang, onLang, dark, onToggleTheme }: Props) {
             {(Object.keys(LANG_NAMES) as Lang[]).map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}
           </select>
         </label>
+        {ttsAvailable && (
+          <IconButton icon={autoRead ? Volume2 : VolumeX} label={autoRead ? t.autoReadOn : t.autoReadOff}
+            aria-pressed={autoRead} className={`icon-btn${autoRead ? " is-on" : ""}`} onClick={onToggleAutoRead} />
+        )}
         <IconButton icon={dark ? Sun : Moon} label={dark ? t.toLight : t.toDark} onClick={onToggleTheme} />
       </div>
     </header>
