@@ -6,6 +6,26 @@ and walks you to the fix with hints that **never give away the final answer**, i
 
 **Demo video (under 5 min):** _link to be added_
 
+## Screenshots
+
+Using the built-in **Sign mistake** sample: the student wrote `5x - 2x = 9 - 3`, but moving `-3` across should make it `+3`.
+
+| 1. Upload a photo of your working | 2. Check the lines were read right |
+|---|---|
+| ![Upload screen: "Show me your solution", with a photo dropzone styled as an exercise-book page and three sample problems](docs/screenshots/upload.png) | ![Confirm screen: the photo beside the transcribed lines, each editable, before checking](docs/screenshots/confirm.png) |
+
+**3. MathMind circles the first wrong line on your photo and coaches you to fix it, without giving the answer.**
+
+![Tutor screen: the wrong line circled in red on the photo with a "Check this line" note, and the tutor's first hint](docs/screenshots/tutor.png)
+
+Dark mode, and the same flow on a phone:
+
+<p align="center">
+  <img src="docs/screenshots/dark-tutor.png" alt="Tutor screen in dark mode" width="56%">
+  <img src="docs/screenshots/mobile-upload.png" alt="Upload screen on a phone" width="20%">
+  <img src="docs/screenshots/mobile-tutor.png" alt="Tutor screen on a phone, with the wrong line circled" width="20%">
+</p>
+
 ---
 
 ## Setup
@@ -231,6 +251,7 @@ frontend/          React + TypeScript (Vite): src/components/ holds each screen 
 tests/             pytest suite
 samples/           sample images for the demo
 scripts/           command-line pipeline runner
+docs/screenshots/  the screenshots in this README
 ```
 
 ## Credits
