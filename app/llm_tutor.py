@@ -154,9 +154,9 @@ class LLMTutor:
         title = str(a.get("mistake") or "Mistake found")
         self.state.update(misconception=title, misconception_title=title)
         self._set_phase("fix", f"First wrong line: {idx + 1} ({title}).")
-        lead = "going well until" if idx > 0 else "starting at"
-        text = (f"Your working is {lead} line {idx + 1}: `{self.lines[idx]}`. "
-                "Something in this line is not right. Take another look: can you spot it?")
+        before = "Everything before it is right, but s" if idx > 0 else "S"
+        text = (f"Look closely at line {idx + 1}: `{self.lines[idx]}`. "
+                f"{before}omething in this line is not right. Can you spot it?")
         return self._log("start", [_msg(text, "L0", idx)])
 
     def respond(self, kind: str, content: str = "") -> list[dict]:

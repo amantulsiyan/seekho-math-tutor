@@ -224,3 +224,32 @@ def test_fix_part_allows_what_student_already_wrote():
     assert leaks_fix_part("Look at `3x + 2` again", "3x + 6 = 18", ("3(x+2) = 18", "3x + 2 = 18")) is None
     assert leaks_fix_part("Compare with 18", "3x + 6 = 18", ()) is None
     assert leaks_fix_part("it is 3x+6", "3x + 6 = 18", ()) is not None
+
+
+def test_confused_or_hint_after_fixing_the_line():
+    """Regression: 'I'm confused' / 'Hint' right after a correct fix used to crash (500)."""
+    t = Tutor("Solve 5x - 3 = 2x + 9", ["5x - 2x = 9 - 3", "3x = 6", "x = 2"])
+    t.start()
+    out = t.respond("line", "5x - 2x = 9 + 3")
+    assert t.state["phase"] == "finish" and "correct" in texts(out)
+    for kind in ("confused", "hint", "confused"):
+        msgs = t.respond(kind)
+        assert "5x - 2x = 9 + 3" in texts(msgs) and "nothing to fix" in texts(msgs)
+        assert_no_answer(t, msgs)
+    assert t.state["phase"] == "finish"
+    t.respond("line", "3x = 12"); t.respond("line", "x = 4")
+    assert t.state["phase"] == "transfer"                     # solved: now a transfer problem
+    problem = t.pending["problem"].raw
+    for kind in ("hint", "confused"):                          # help during it talks about that problem
+        msgs = t.respond(kind)
+        assert problem in texts(msgs) and "x = 4" not in texts(msgs)
+    assert t.state["phase"] == "transfer"
+
+
+def test_hint_when_every_line_is_right_but_unfinished():
+    t = Tutor("Solve 2x + 4 = 10", ["2x = 6"])
+    t.start()
+    for kind in ("hint", "confused"):
+        msgs = t.respond(kind)
+        assert "2x = 6" in texts(msgs)
+        assert_no_answer(t, msgs)

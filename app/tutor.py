@@ -193,7 +193,23 @@ class Tutor:
             return hints.analogue(self.diag) if self.diag else "Look at that line again carefully."
         return text
 
+    def _carry_on(self) -> dict:
+        """No open mistake (every line so far is right): point at the next step, don't hint."""
+        self.expect = "line"
+        if self.state["phase"] == "transfer":
+            idea = self.diag.concept if self.diag and self.diag.concept else ""
+            return _msg(f"Use the same idea as before. {idea} Solve `{self.pending['problem'].raw}` "
+                        f"one step at a time, then type `{self.var} = ...`.".replace("  ", " "), "TRANSFER")
+        last = self.anchor.raw if self.anchor else None
+        where = f"Your last line `{last}` is correct" if last else "Everything so far is correct"
+        text = (f"{where}, so there's nothing to fix yet. What could you do next to get "
+                f"{self.var} on its own? Write that as your next line.")
+        self.expect = "line"
+        return _msg(self._guard(text))
+
     def _next_hint(self) -> list[dict]:
+        if self.bad is None:                 # mistake already fixed: nothing to climb a ladder for
+            return [self._carry_on()]
         if self.pos + 1 < len(self.ladder):
             self.pos += 1
             return [self._give(self.ladder[self.pos])]
@@ -201,6 +217,10 @@ class Tutor:
         return [self._give("L4")]
 
     def _go_scaffold(self, reason: str) -> list[dict]:
+        if self.bad is None and self.state["phase"] in ("finish", "transfer"):
+            # the mistake is fixed and the lines so far are right: reassure, then nudge on
+            self.state["reason"] = reason
+            return [_msg("No problem, you're on the right track."), self._carry_on()]
         if self.state["phase"] not in ("fix", "finish") or not self.diag:
             self.state["reason"] = reason
             return [_msg("Let's slow down. Tell me which part feels unclear, or ask for a hint.")]

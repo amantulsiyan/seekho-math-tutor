@@ -51,8 +51,9 @@ def line_text(line: ParsedLine) -> str:
 
 def locate(line_no: int | None, cur: ParsedLine) -> str:
     where = f"line {line_no + 1}" if line_no is not None else "this line"
-    return (f"Your working is going well until {where}: `{line_text(cur)}`. "
-            "Something changes here that should not. Can you spot what it is?")
+    before = "Everything before it is right, but s" if line_no else "S"
+    return (f"Look closely at {where}: `{line_text(cur)}`. "
+            f"{before}omething changes in this line that should not. Can you spot what it is?")
 
 
 # ---------- L1: contradiction ----------

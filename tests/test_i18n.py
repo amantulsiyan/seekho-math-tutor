@@ -56,7 +56,7 @@ def test_tutor_shows_translation_and_keeps_maths():
     out = t.start()
     assert out[0]["text"].startswith("Dekho:")
     assert "`3x + 2 = 18`" in out[0]["text"]
-    assert out[0]["text_en"].startswith("Your working")
+    assert out[0]["text_en"].startswith("Look closely at line 1")
 
 
 def test_translation_that_leaks_is_replaced_by_english():
