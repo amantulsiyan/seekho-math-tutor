@@ -20,34 +20,9 @@ Seekho teaches in Indian languages, so MathMind also tutors in **English, हि
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    S([Student]) --> W[Web app<br/>React + Vite]
-    S --> T[Telegram bot]
-    W -->|/api/analyze · /api/start · /api/respond| API
-    T -->|same API| API
+![MathMind architecture: clients, FastAPI pipeline (extract, confirm, verify, diagnose, tutor, leak guard, translate, read-aloud), storage and external APIs](docs/architecture.png)
 
-    subgraph API[FastAPI server]
-        direction TB
-        E[Extractor<br/>exact transcription] --> L[Line finder<br/>ink bands from pixels]
-        E --> C{{Student confirms lines}}
-        C --> V[Verifier<br/>SymPy solution sets]
-        V -->|first wrong line| D[Diagnoser<br/>mal-rule library]
-        D -->|misconception + correct step| TU[Tutor<br/>hint ladder + state machine]
-        C -.word problems.-> WP[LLM tutor<br/>SymPy cross-checks equations]
-        WP --> TU
-        TU --> G[Leak guard] --> I18N[Translator<br/>maths protected] --> G2[Leak guard again]
-        G2 --> TTS[Read-aloud]
-    end
-
-    E -.-> OAI[(OpenAI vision/text<br/>Groq optional)]
-    I18N -.-> OAI
-    TTS -.-> DG[(Deepgram TTS)]
-    E --> CA[(cache/)]
-    TU --> TR[(traces/)]
-```
-
-Eraser diagram: _image to be added_ (source: [docs/architecture.eraser](docs/architecture.eraser))
+Made with Eraser ([editable diagram](https://app.eraser.io/workspace/Vzc1Ku3WJ9d6Xva4w1gz), source: [docs/architecture.eraser](docs/architecture.eraser)).
 
 **The rule behind it: code decides, the AI only reads and talks.** An LLM reads the handwriting and does the
 talking. Everything that has to be *right* is done in code with SymPy: whether a step is wrong, which line,

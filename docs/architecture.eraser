@@ -1,0 +1,56 @@
+// MathMind architecture (Eraser cloud-architecture diagram source)
+// Rendered to docs/architecture.png. Editable: https://app.eraser.io/workspace/Vzc1Ku3WJ9d6Xva4w1gz
+title MathMind architecture
+direction right
+
+Student [icon: user]
+
+Clients [color: blue] {
+  Web app [icon: react, label: "Web app (React + Vite)"]
+  Telegram bot [icon: telegram, label: "Telegram bot"]
+}
+
+API [icon: server, label: "FastAPI server", color: green] {
+  Extractor [icon: image, label: "Extractor: exact transcription"]
+  Line finder [icon: scan, label: "Line finder: ink bands"]
+  Confirm [icon: user-check, label: "Student confirms lines"]
+  Verifier [icon: check-circle, label: "Verifier: SymPy solution sets"]
+  Diagnoser [icon: search, label: "Diagnoser: mal-rule library"]
+  Word problems [icon: book, label: "LLM tutor: word problems + SymPy cross-check"]
+  Tutor [icon: message-circle, label: "Tutor: hint ladder + state machine"]
+  Leak guard [icon: shield, label: "Leak guard: no final answer"]
+  Translator [icon: globe, label: "Translator: Hindi / Hinglish, maths protected"]
+  TTS [icon: volume-2, label: "Read-aloud"]
+}
+
+Storage [color: gray] {
+  Cache [icon: database, label: "cache/ (by image hash)"]
+  Traces [icon: file-text, label: "traces/*.jsonl"]
+}
+
+External [color: orange] {
+  OpenAI [icon: openai, label: "OpenAI vision + text (Groq optional)"]
+  Deepgram [icon: mic, label: "Deepgram Aura TTS"]
+}
+
+Student > Web app: photo / replies
+Student > Telegram bot: photo / replies
+Web app > Extractor: /api/analyze, /api/start, /api/respond
+Telegram bot > Extractor: same API
+Extractor > OpenAI: read handwriting
+Extractor > Line finder
+Extractor > Cache
+Extractor > Confirm
+Confirm > Verifier
+Confirm > Word problems: word problems
+Verifier > Diagnoser: first wrong line
+Diagnoser > Tutor: misconception + correct step
+Word problems > Tutor
+Word problems > OpenAI
+Tutor > Leak guard
+Leak guard > Translator
+Translator > OpenAI: translate
+Translator > Leak guard: re-check
+Leak guard > TTS
+TTS > Deepgram
+Tutor > Traces
