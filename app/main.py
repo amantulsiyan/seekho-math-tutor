@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -26,6 +27,7 @@ from .llm_tutor import LLMTutor
 from .tutor import Tutor
 from .walkthrough import Walkthrough
 from . import tts
+from .bot import webhook as tg_webhook
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -34,7 +36,17 @@ TRACE_DIR = ROOT / "traces"
 MAX_UPLOAD = 12 * 1024 * 1024      # 12 MB per photo
 MAX_SESSIONS = 500
 
-app = FastAPI(title="MathMind: maths mistake finder")
+@asynccontextmanager
+async def lifespan(_app):
+    await tg_webhook.start()          # Telegram bot in webhook mode; does nothing unless configured
+    try:
+        yield
+    finally:
+        await tg_webhook.stop()
+
+
+app = FastAPI(title="MathMind: maths mistake finder", lifespan=lifespan)
+app.include_router(tg_webhook.router)
 SESSIONS: dict[str, "Tutor | LLMTutor"] = {}
 _llm = None
 
