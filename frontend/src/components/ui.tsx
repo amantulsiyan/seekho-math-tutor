@@ -131,21 +131,30 @@ export function Stepper({ steps, current, label }: { steps: string[]; current: n
   );
 }
 
-/** The MathMind mark: a line of working with the broken point circled. */
+/** The MathMind mark: a line of working in ink, with the broken point circled in red pen. */
 export function Logo({ className = "logo" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 32 32" aria-hidden>
-      <defs>
-        <linearGradient id="mm-logo-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--accent-2)" />
-          <stop offset="1" stopColor="var(--accent)" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#mm-logo-bg)" />
-      <path d="M8 21.5 12.5 11l4 7 3-5 4.5 8.5" fill="none" stroke="#fff" strokeWidth="2.4"
+      <rect width="32" height="32" rx="9" fill="var(--ink)" />
+      <path d="M8 21.5 12.5 11l4 7 3-5 4.5 8.5" fill="none" stroke="var(--bg)" strokeWidth="2.4"
         strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="16.5" cy="18" r="5.2" fill="none" stroke="#ff7a70" strokeWidth="2" />
+      <circle cx="16.5" cy="18" r="5.2" fill="none" stroke="var(--pen-bright)" strokeWidth="2" />
     </svg>
+  );
+}
+
+/**
+ * A word underlined with a quick stroke of red pen, drawn in when it appears.
+ * Pattern from 21st.dev's text-highlight components ("brush highlight"), done as one SVG path.
+ */
+export function PenUnderline({ children }: { children: ReactNode }) {
+  return (
+    <span className="pen-underline">
+      {children}
+      <svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden>
+        <path d="M3 10.5C42 5.5 98 3.6 197 6.8M24 13.2c40-3.4 92-4.6 150-2.9" pathLength={1} />
+      </svg>
+    </span>
   );
 }
 
