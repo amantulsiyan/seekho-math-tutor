@@ -54,7 +54,7 @@ Dark mode, and the same flow on a phone:
 
 ## Links
 
-- **Hosted website:** _link to be added_
+- **Hosted website:** https://mathmind-n92k.onrender.com/
 - **Demo video (Google Drive, under 5 min):** https://drive.google.com/file/d/10l_ZrJCerP7l_KxoILEd2jgCID8ReYqS/view?usp=sharing
 - **Telegram bot:** [@seekho_math_bot](https://t.me/seekho_math_bot) (send it a photo of your working)
 
