@@ -61,3 +61,34 @@ def test_page_that_does_not_add_up_gives_no_boxes():
     data = (SAMPLES / "two_questions.png").read_bytes()
     assert assign_page_boxes(data, [3, 2]) is None    # one band unaccounted for: don't guess
     assert assign_page_boxes(data, []) is None
+
+
+def turned(data: bytes, degrees: int) -> bytes:
+    """The page photographed sideways: PIL turns anticlockwise for positive degrees."""
+    img = Image.open(io.BytesIO(data)).rotate(degrees, expand=True)
+    b = io.BytesIO()
+    img.save(b, format="JPEG")
+    return b.getvalue()
+
+
+def test_sideways_photo_still_gets_a_box_per_line():
+    """A phone photo can arrive sideways with no rotation tag; the lines then run down the photo."""
+    clockwise = assign_boxes(turned(page(lines=4), -90), 3)
+    assert clockwise is not None and len(clockwise) == 3
+    for x0, y0, x1, y1 in clockwise:
+        assert y1 - y0 > x1 - x0                          # tall boxes: lines run top to bottom
+    # turned clockwise, the first line is on the right, so the steps go right to left
+    lefts = [b[0] for b in clockwise]
+    assert lefts == sorted(lefts, reverse=True)
+
+    anticlockwise = assign_boxes(turned(page(lines=4), 90), 3)
+    assert anticlockwise is not None
+    lefts = [b[0] for b in anticlockwise]
+    assert lefts == sorted(lefts)                         # first line on the left
+
+
+def test_faint_pen_on_a_dim_photo_is_still_found():
+    img = Image.open(io.BytesIO(page(lines=4))).point(lambda v: 90 + v * 0.25)   # dim, low contrast
+    b = io.BytesIO()
+    img.save(b, format="JPEG")
+    assert len(find_line_boxes(b.getvalue())) == 4

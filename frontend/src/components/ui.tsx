@@ -166,8 +166,10 @@ export function Ringed({ children }: { children: ReactNode }) {
   return (
     <span className="ringed">
       {children}
-      <svg className="ringed-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        <ellipse className="ring" cx="50" cy="50" rx="49" ry="46" pathLength={1} />
+      {/* sized in percentages, not a stretched viewBox: a stretched ring measures its "draw in" stroke
+          before the stretch, so a wide one stops short and leaves its left side open */}
+      <svg className="ringed-svg" aria-hidden>
+        <ellipse className="ring" cx="50%" cy="50%" rx="49%" ry="46%" pathLength={1} />
       </svg>
     </span>
   );
