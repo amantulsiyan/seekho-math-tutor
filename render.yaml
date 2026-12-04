@@ -1,0 +1,22 @@
+# Render Blueprint: one free web service that runs the API, the web app and the Telegram bot.
+# In Render: New > Blueprint > pick this repo. Fill in the secrets it asks for.
+services:
+  - type: web
+    name: mathmind
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/config
+    autoDeploy: true
+    envVars:
+      # the provider is picked from whichever key is set (OpenAI if both); LLM_PROVIDER=groq forces Groq
+      - key: OPENAI_API_KEY
+        sync: false            # secret: asked for when the Blueprint is created
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      # the service's public URL (e.g. https://mathmind.onrender.com); turns on the bot's webhook
+      - key: TELEGRAM_WEBHOOK_URL
+        sync: false
