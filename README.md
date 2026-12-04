@@ -36,6 +36,25 @@ which works for equations even without an API key.
 Front-end development with hot reload: run the API as above, then `cd frontend && npm run dev` and open
 http://localhost:5173 (it proxies `/api` to port 8000).
 
+### Telegram bot (optional)
+
+Students can also use MathMind from Telegram: send a photo of the working, confirm the lines, and the
+bot sends the photo back with the wrong line circled in red, then coaches the fix in the chat. It has Hint,
+I'm confused and Read aloud buttons, `/lang` for English, Hindi or Hinglish, and also accepts typed working
+(question on the first line, one step per line).
+
+1. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot`, and copy the token it gives you.
+2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...`.
+3. With the server running (above), start the bot in a second terminal:
+
+```bash
+python -m app.bot
+```
+
+The bot is a thin client of the same API (`MATHMIND_API_URL`, default `http://localhost:8000`), so it gets
+exactly what the web app gets: SymPy checking, the hint ladder, the answer-leak guard, translation and
+read-aloud. It uses long polling, so it needs no public URL.
+
 Run the tests (no API key or network needed, the LLM is faked):
 
 ```bash
@@ -205,6 +224,9 @@ app/
   tutor.py         adaptive state machine (fix → finish → transfer → done)
   llm/             provider interface + OpenAI (default) and Groq implementations
   llm_tutor.py     word problems: the model finds the line, SymPy cross-checks every equation step
+  tts.py           read-aloud: maths spelled out, streamed from Deepgram (OpenAI for Hindi)
+  bot/             Telegram bot: core.py (the conversation, no Telegram), ring.py (red ring on the photo),
+                   telegram_app.py (Telegram wiring; run with python -m app.bot)
 frontend/          React + TypeScript (Vite): src/components/ holds each screen and the shared UI pieces
 tests/             pytest suite
 samples/           sample images for the demo

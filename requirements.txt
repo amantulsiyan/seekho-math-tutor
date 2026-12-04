@@ -8,3 +8,4 @@ python-dotenv
 pytest
 httpx
 pillow
+python-telegram-bot>=21,<23
