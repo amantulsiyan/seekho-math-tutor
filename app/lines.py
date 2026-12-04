@@ -137,11 +137,19 @@ def assign_boxes(image_bytes: bytes, n_steps: int, question_on_photo: bool = Fal
         upright, sideways = _find(image_bytes)
     except Exception:
         return None
-    # upright first; sideways only when the rows don't fit (sideways writing makes one tall band)
-    for boxes in (upright, sideways):
-        if _fits(boxes, n_steps, question_on_photo):
-            return boxes[-n_steps:]
-    return None
+    boxes = _oriented(upright, sideways)
+    return boxes[-n_steps:] if _fits(boxes, n_steps, question_on_photo) else None
+
+
+def _oriented(upright: list[list[int]], sideways: list[list[int]]) -> list[list[int]]:
+    """Decide which way the photo is turned first, then use only that reading.
+
+    Read the wrong way, the lines of a sideways photo run together into one or two tall
+    blocks; an upright page shows its rows. (Counting columns instead is no test: the gaps
+    between words make columns too. And trying sideways just because the upright bands
+    didn't fit drew a standing ring on an upright photo.)
+    """
+    return sideways if len(upright) <= 2 and len(sideways) > len(upright) else upright
 
 
 def assign_page_boxes(image_bytes: bytes, steps_per_question: list[int]) -> list[list[list[int]]] | None:
@@ -157,8 +165,8 @@ def assign_page_boxes(image_bytes: bytes, steps_per_question: list[int]) -> list
     except Exception:
         return None
     want = sum(1 + n for n in steps_per_question)
-    boxes = next((b for b in (upright, sideways) if steps_per_question and len(b) == want), None)
-    if boxes is None:
+    boxes = _oriented(upright, sideways)
+    if not steps_per_question or len(boxes) != want:
         return None
     out, i = [], 0
     for n in steps_per_question:

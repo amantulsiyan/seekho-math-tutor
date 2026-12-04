@@ -47,6 +47,20 @@ def test_question_on_photo_never_gets_step_ring():
     assert len(assign_boxes(page(lines=4), 4)) == 4
 
 
+def test_upright_photo_never_gets_a_standing_ring():
+    # an upright page whose rows don't fit must not fall back to columns read as sideways lines
+    img = Image.new("RGB", (1000, 600), (250, 248, 240))
+    d = ImageDraw.Draw(img)
+    for i in range(4):                       # 4 rows, each made of 5 separate "words"
+        for j in range(5):
+            d.rectangle([60 + j * 190, 60 + i * 130, 60 + j * 190 + 120, 105 + i * 130], fill=(20, 30, 110))
+    b = io.BytesIO()
+    img.save(b, format="JPEG")
+    assert assign_boxes(b.getvalue(), 4, question_on_photo=True) is None
+    boxes = assign_boxes(b.getvalue(), 3, question_on_photo=True)
+    assert len(boxes) == 3 and all(x1 - x0 > y1 - y0 for x0, y0, x1, y1 in boxes)
+
+
 def test_mismatch_gives_no_boxes():
     assert assign_boxes(page(lines=2), 3) is None
     assert assign_boxes(page(lines=0), 1) is None
